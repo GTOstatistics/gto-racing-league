@@ -21,12 +21,20 @@
   <link rel="manifest" href="site.webmanifest" />
   <link rel="stylesheet" href="styles.css?v=gto-redesign-1" />
   <link rel="stylesheet" href="preview.css?v=gto-redesign-1">
+  <script id="gto-ios-home-screen-detection">
+    (() => {
+      // Safari's installed-app flag also handles launches that don't expose the CSS display mode.
+      const installedOnIOS = navigator.standalone === true ||
+        (/iPhone|iPod|iPad/.test(navigator.userAgent) &&
+          window.matchMedia('(display-mode: standalone)').matches);
+      if (installedOnIOS) document.documentElement.classList.add('gto-ios-home-screen');
+    })();
+  </script>
   <style id="gto-ios-installed-safe-area">
-    /* Home Screen installs can keep the old translucent status bar until relaunched.
-       Use a viewport-relative floor because the 1520px canvas is scaled down on phones. */
-    @supports (-webkit-touch-callout: none) {
-      @media (display-mode: standalone) and (orientation: portrait) and (pointer: coarse) {
-        .site-header { padding-top: max(env(safe-area-inset-top, 0px), 16.5vw); }
+    @media (orientation: portrait) {
+      html.gto-ios-home-screen body {
+        padding-top: 14vw;
+        padding-top: max(14vw, env(safe-area-inset-top, 0px));
       }
     }
   </style>
