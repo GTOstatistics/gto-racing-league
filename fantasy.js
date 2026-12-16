@@ -504,7 +504,7 @@
     racingProfileHost.addEventListener('click', async (event) => {
       const button = event.target.closest('[data-fantasy-open-driver]');
       if (!button) return;
-      try { await openFantasyDriver(button.dataset.fantasyOpenDriver); document.querySelector('#fantasy-league')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      try { await openFantasyDriver(button.dataset.fantasyOpenDriver); window.GTO_LEAGUE.openArchiveSection('fantasy-league'); }
       catch (error) { setMessage('', error.message); render(); }
     });
     setTimeout(injectRacingDriverFantasy, 0);
@@ -519,19 +519,12 @@
       if (profileLink) { await openFantasyPlayer(profileLink.dataset.fantasyOpenPlayer); return; }
       if (driverLink) { await openFantasyDriver(driverLink.dataset.fantasyOpenDriver); return; }
       if (racingDriver) {
-        const select = document.querySelector('#driver-select');
-        if (select) {
-          const option = [...select.options].find((item) => item.dataset.driverName === racingDriver.dataset.fantasyOpenRacingDriver || item.value === racingDriver.dataset.fantasyOpenRacingDriver);
-          if (option) { select.value = option.value; select.dispatchEvent(new Event('change', { bubbles: true })); }
-        }
-        document.querySelector('#driver-profile')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return;
+        window.GTO_LEAGUE.openArchiveSection('driver-profile', { driver: racingDriver.dataset.fantasyOpenRacingDriver }); return;
       }
       if (raceLink) {
         const round = state.rounds.find((item) => item.id === raceLink.dataset.fantasyOpenRace);
         if (round && String(round.season_id) === ACTIVE_SEASON) {
-          const select = document.querySelector('#round-select');
-          if (select) { select.value = String(round.race_index); select.dispatchEvent(new Event('change', { bubbles: true })); }
-          document.querySelector('#results')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return;
+          window.GTO_LEAGUE.openArchiveSection('results', { season: round.season_id, roundIndex: round.race_index }); return;
         }
         state.resultsRoundId = raceLink.dataset.fantasyOpenRace; state.view = 'results'; await refreshPublicResults(); render(); return;
       }

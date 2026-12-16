@@ -1,6 +1,17 @@
 (() => {
   const { seasons, pointsSystem } = window.GTO_DATA;
-  const state = { seasonIndex: Math.max(0, seasons.findIndex((season) => season.id === '4')), roundIndex: 0, sortKey: 'championshipPosition', sortDirection: 'asc', selectedDriver: null, profileSummarySortKey: 'seasonIndex', profileSummarySortDirection: 'desc', profileH2HSortKey: 'raceMeetings', profileH2HSortDirection: 'desc', profileCarSortKey: 'avgFinish', profileCarSortDirection: 'asc', profileLogSortKey: 'seasonIndex', profileLogSortDirection: 'desc', recordType: 'race', recordPosition: 1, carClass: null, carSortKey: 'points', carSortDirection: 'desc', leadPeriod: 'overall', leadSortKey: 'percentage', leadSortDirection: 'desc', trackSortKey: 'wins', trackSortDirection: 'desc' };
+  const state = { seasonIndex: getDefaultSeasonIndex(), explicitSeason: false, roundIndex: 0, sortKey: 'championshipPosition', sortDirection: 'asc', selectedDriver: null, profileSummarySortKey: 'seasonIndex', profileSummarySortDirection: 'desc', profileH2HSortKey: 'raceMeetings', profileH2HSortDirection: 'desc', profileCarSortKey: 'avgFinish', profileCarSortDirection: 'asc', profileLogSortKey: 'seasonIndex', profileLogSortDirection: 'desc', recordType: 'race', recordPosition: '1', carClass: null, carSortKey: 'points', carSortDirection: 'desc', leadPeriod: 'overall', leadSortKey: 'percentage', leadSortDirection: 'desc', trackSortKey: 'wins', trackSortDirection: 'desc' };
+  // A schedule alone does not mean Season 5 has started.
+  function getDefaultSeasonIndex() {
+    const season5 = seasons.findIndex((season) => season.id === '5');
+    if (season5 >= 0 && seasons[season5].drivers.some((driver) => driver.results.some((result) => Number(result?.position) > 0))) return season5;
+    return Math.max(0, seasons.findIndex((season) => season.id === '4'));
+  }
+  function selectPreviewSeason(index) {
+    state.seasonIndex = index;
+    state.explicitSeason = true;
+    state.standingsMode = seasonHasPointDrops(getSeason()) ? 'drops' : 'full';
+  }
   const elements = {
     tabs: document.querySelector('#season-tabs'), summary: document.querySelector('#season-summary'), statCards: document.querySelector('#stat-cards'),
     standingsHeaders: document.querySelector('#standings-headers'), standings: document.querySelector('#standings-body'), standingsSortStatus: document.querySelector('#standings-sort-status'), standingsViewControls: document.querySelector('#standings-view-controls'), constructorsContent: document.querySelector('#constructors-content'),
@@ -79,7 +90,7 @@
       return (b.entry.position || 0) - (a.entry.position || 0) || (a.entry.championshipPoints || 0) - (b.entry.championshipPoints || 0) || a.index - b.index;
     }).slice(0, dropCount).map(({ index }) => index));
   }
-  function calculateStandings(season, { applyChampionshipPointDrops = false, applyChampionshipBonusPoints = false, rounds = getArchiveRounds(season) } = {}) {
+  function calculateStandings(season, { applyChampionshipPointDrops = false, applyChampionshipBonusPoints = false, rounds = getArchiveRounds(season), dropRoundsByDriver, pointDropCount = championshipPointDrops[season.id] || 0 } = {}) {
     return season.drivers.map((driver) => {
       const entries = rounds.map(({ race, index }) => {
         const result = { ...driver.results[index], race, roundIndex: index };
@@ -87,8 +98,10 @@
         return { ...result, ...bonuses, championshipPoints: (result.points || 0) + bonuses.totalBonusPoints };
       });
       const stats = getStats(entries);
-      const dropped = applyChampionshipPointDrops ? getDroppedChampionshipIndexes(entries, championshipPointDrops[season.id] || 0) : new Set();
-      const credited = entries.filter((_, index) => !dropped.has(index));
+      const droppedRoundIds = applyChampionshipPointDrops
+        ? dropRoundsByDriver?.get(driver.name) ?? new Set([...getDroppedChampionshipIndexes(entries, pointDropCount)].map((index) => entries[index].roundIndex))
+        : new Set();
+      const credited = entries.filter((entry) => !droppedRoundIds.has(entry.roundIndex));
       const pointTotals = credited.reduce((totals, entry) => ({
         basePoints: totals.basePoints + (entry.points || 0),
         fastestLapPoints: totals.fastestLapPoints + entry.fastestLapPoints,
@@ -96,7 +109,7 @@
         invertPoints: totals.invertPoints + entry.invertPoints,
         points: totals.points + entry.championshipPoints
       }), { basePoints: 0, fastestLapPoints: 0, polePoints: 0, invertPoints: 0, points: 0 });
-      return { ...driver, ...stats, ...pointTotals, ...getParticipationLapStats(entries) };
+      return { ...driver, ...stats, ...pointTotals, droppedRoundIds, ...getParticipationLapStats(entries) };
     }).filter((driver) => driver.completed.length)
       .sort((a, b) => b.points - a.points || b.wins - a.wins || a.avgFinish - b.avgFinish || a.name.localeCompare(b.name))
       .map((driver, index) => ({ ...driver, championshipPosition: index + 1 }));
@@ -148,7 +161,7 @@
     elements.standingsHeaders.querySelectorAll('[data-sort-key]').forEach((button) => {
       const active = button.dataset.sortKey === state.sortKey;
       button.setAttribute('aria-pressed', String(active));
-      button.querySelector('.sort-icon').textContent = active ? (state.sortDirection === 'asc' ? '↑' : '↓') : '↕';
+      button.querySelector('.sort-icon').textContent = active ? (state.sortDirection === 'asc' ? '↑' : '↓') : '↕︎';
     });
     const ordering = state.sortKey === 'name' ? (state.sortDirection === 'asc' ? 'A to Z' : 'Z to A') : (state.sortDirection === sortDefaults[state.sortKey] ? 'best to worst' : 'worst to best');
     elements.standingsSortStatus.textContent = `Standings sorted by ${sortLabels[state.sortKey]}, ${ordering}.`;
@@ -217,7 +230,7 @@
     });
   }
   function carSortHeader(label, key) {
-    return `<th><button class="sort-button car-sort-button" type="button" data-car-sort-key="${key}" aria-pressed="${key === state.carSortKey}">${label} <span class="sort-icon" aria-hidden="true">${key === state.carSortKey ? (state.carSortDirection === 'asc' ? '↑' : '↓') : '↕'}</span></button></th>`;
+    return `<th><button class="sort-button car-sort-button" type="button" data-car-sort-key="${key}" aria-pressed="${key === state.carSortKey}">${label} <span class="sort-icon" aria-hidden="true">${key === state.carSortKey ? (state.carSortDirection === 'asc' ? '↑' : '↓') : '↕︎'}</span></button></th>`;
   }
   function renderCarClassStats() {
     const classes = getCareerCarClasses();
@@ -306,7 +319,7 @@
   }
   function profileLogHeader(label, key) {
     const active = state.profileLogSortKey === key;
-    return `<th><button class="sort-button" type="button" data-profile-log-sort-key="${key}" aria-pressed="${active}">${label} <span class="sort-icon" aria-hidden="true">${active ? (state.profileLogSortDirection === 'asc' ? '↑' : '↓') : '↕'}</span></button></th>`;
+    return `<th><button class="sort-button" type="button" data-profile-log-sort-key="${key}" aria-pressed="${active}">${label} <span class="sort-icon" aria-hidden="true">${active ? (state.profileLogSortDirection === 'asc' ? '↑' : '↓') : '↕︎'}</span></button></th>`;
   }
   function legacyRenderDriverProfileV2() {
     const driver = getCareerDriver(state.selectedDriver); if (!driver) { elements.driverProfile.innerHTML = '<p class="no-profile">No driver history is available.</p>'; return; }
@@ -337,7 +350,7 @@
   }
   function profileSectionHeader(label, section, key) {
     const sort = getProfileSectionSort(section); const active = sort.key === key;
-    return `<th><button class="sort-button" type="button" data-profile-sort-section="${section}" data-profile-sort-key="${key}" aria-pressed="${active}">${label} <span class="sort-icon" aria-hidden="true">${active ? (sort.direction === 'asc' ? '↑' : '↓') : '↕'}</span></button></th>`;
+    return `<th><button class="sort-button" type="button" data-profile-sort-section="${section}" data-profile-sort-key="${key}" aria-pressed="${active}">${label} <span class="sort-icon" aria-hidden="true">${active ? (sort.direction === 'asc' ? '↑' : '↓') : '↕︎'}</span></button></th>`;
   }
   function legacyRenderDriverProfileV3() {
     const driver = getCareerDriver(state.selectedDriver); if (!driver) { elements.driverProfile.innerHTML = '<p class="no-profile">No driver history is available.</p>'; return; }
@@ -350,7 +363,16 @@
   function renderRecordTypeTabs() { elements.recordTypeTabs.querySelectorAll('[data-record-type]').forEach((button) => button.setAttribute('aria-selected', String(button.dataset.recordType === state.recordType))); }
   function renderRecordPositionTabs() {
     const showPositions = state.recordType === 'race' || state.recordType === 'qualifying'; elements.recordPositionTabs.hidden = !showPositions; if (!showPositions) return;
-    elements.recordPositionTabs.innerHTML = Array.from({ length: 15 }, (_, index) => { const value = index + 1; return `<button class="position-tab" type="button" data-record-position="${value}" aria-pressed="${value === state.recordPosition}">P${value}</button>`; }).join('');
+    if (!elements.recordPositionTabs.children.length) {
+      const exact = Array.from({ length: 15 }, (_, index) => [String(index + 1), 'P' + (index + 1)]);
+      const other = [['top3', 'Top 3'], ['top5', 'Top 5'], ['all', 'All']];
+      const buttons = (choices) => choices.map(([value, label]) =>
+        `<button class="position-tab" type="button" data-record-position="${value}" aria-pressed="false">${label}</button>`
+      ).join('');
+      elements.recordPositionTabs.innerHTML = `<div class="record-position-options" role="group" aria-label="Exact position">${buttons(exact)}</div><div class="record-position-options" role="group" aria-label="Position summaries">${buttons(other)}</div>`;
+    }
+    elements.recordPositionTabs.querySelectorAll('[data-record-position]').forEach((button) =>
+      button.setAttribute('aria-pressed', String(button.dataset.recordPosition === state.recordPosition)));
   }
   function renderSpecialRecords(drivers) {
     const records = [{ label: 'Most fastest laps', value: (driver) => driver.fastestLaps, unit: 'fastest laps' }, { label: 'Most laps led', value: (driver) => driver.lapsLed, unit: 'laps led' }, { label: 'Most poles', value: (driver) => driver.poles, unit: 'poles' }, { label: 'Most race starts', value: (driver) => driver.completed.length, unit: 'starts' }];
@@ -398,21 +420,11 @@
   }
   function leadSortHeader(label, key) {
     const active = state.leadSortKey === key;
-    return `<th><button class="sort-button" type="button" data-lead-sort-key="${key}" aria-pressed="${active}">${label} <span class="sort-icon" aria-hidden="true">${active ? (state.leadSortDirection === 'asc' ? '↑' : '↓') : '↕'}</span></button></th>`;
+    return `<th><button class="sort-button" type="button" data-lead-sort-key="${key}" aria-pressed="${active}">${label} <span class="sort-icon" aria-hidden="true">${active ? (state.leadSortDirection === 'asc' ? '↑' : '↓') : '↕︎'}</span></button></th>`;
   }
   function renderLeadPercentageRecords() {
     const { rows, totalLaps, rounds } = getLeadPercentageRows(); const period = state.leadPeriod === 'overall' ? 'all archived seasons' : seasons.find((season) => season.id === state.leadPeriod)?.name; const sorted = sortLeadRows(rows, totalLaps);
     elements.records.innerHTML = `<div class="records-header"><div><p class="eyebrow">Race control</p><h3>Laps led percentage</h3></div><p>${escapeHtml(period)} - ${rounds} round${rounds === 1 ? '' : 's'} with a stated lap count - ${number.format(totalLaps)} eligible laps.</p></div><div class="table-shell records-table-shell"><table class="records-table lead-percentage-table"><thead><tr><th>Order</th>${leadSortHeader('Driver', 'name')}${leadSortHeader('Laps led', 'lapsLed')}${leadSortHeader('All race laps', 'totalLaps')}${leadSortHeader('% of all laps', 'percentage')}${leadSortHeader('Laps in starts', 'startedRaceLaps')}${leadSortHeader('% of started laps', 'startedRacePercentage')}${leadSortHeader('Starts', 'starts')}</tr></thead><tbody>${sorted.map((driver, index) => `<tr><td class="standing-rank ${index < 3 ? 'top-three' : ''}">${String(index + 1).padStart(2, '0')}</td><td>${driverLink(driver.name, 'record-driver-link')}</td><td>${driver.lapsLed}</td><td>${number.format(totalLaps)}</td><td class="record-total">${driver.percentage.toFixed(1)}%</td><td>${number.format(driver.startedRaceLaps)}</td><td class="lap-led-percent">${driver.startedRacePercentage.toFixed(1)}%</td><td>${driver.starts}</td></tr>`).join('') || '<tr><td colspan="8">No rounds with stated lap counts and classified results are available.</td></tr>'}</tbody></table></div><p class="lead-percentage-note">Click a heading to sort. % of all laps uses the total scheduled laps in completed rounds. % of started laps and Laps in starts use only rounds where that driver recorded a classified start.</p>`;
-  }
-  function renderRecords() {
-    renderRecordTypeTabs(); renderRecordPositionTabs(); const drivers = getCareerDrivers();
-    renderLeadPeriodTabs();
-    if (state.recordType === 'special') { renderSpecialRecords(drivers); return; }
-    if (state.recordType === 'lead-percentage') { renderLeadPercentageRecords(); return; }
-    const countsKey = state.recordType === 'race' ? 'positionCounts' : 'qualifyingCounts'; const count = (driver) => driver[countsKey][state.recordPosition] || 0;
-    const ranked = [...drivers].sort((a, b) => count(b) - count(a) || b.completed.length - a.completed.length || a.name.localeCompare(b.name));
-    const label = state.recordType === 'race' ? (state.recordPosition === 1 ? 'Most wins' : `Most P${state.recordPosition} finishes`) : (state.recordPosition === 1 ? 'Most poles' : `Most P${state.recordPosition} qualifying results`);
-    elements.records.innerHTML = `<div class="records-header"><div><p class="eyebrow">${state.recordType === 'race' ? 'Race finishing positions' : 'Qualifying positions'}</p><h3>${label}</h3></div><p>Every driver is ranked by career ${state.recordType === 'race' ? 'race finishes' : 'qualifying results'} at P${state.recordPosition}.</p></div><div class="table-shell records-table-shell"><table class="records-table"><thead><tr><th>Rank</th><th>Driver</th><th>P${state.recordPosition} total</th><th>Race starts</th><th>Wins</th><th>Poles</th><th>Fastest laps</th><th>Laps led</th></tr></thead><tbody>${ranked.map((driver, index) => `<tr><td class="standing-rank ${index < 3 && count(driver) ? 'top-three' : ''}">${count(driver) ? String(index + 1).padStart(2, '0') : '—'}</td><td>${driverLink(driver.name, 'record-driver-link')}</td><td class="record-total">${count(driver)}</td><td>${driver.completed.length}</td><td>${driver.wins || '—'}</td><td>${driver.poles || '—'}</td><td>${driver.fastestLaps || '—'}</td><td>${driver.lapsLed || '—'}</td></tr>`).join('')}</tbody></table></div>`;
   }
   function renderPointsSystem() {
     const finishPoints = Object.entries(pointsSystem).sort(([a], [b]) => Number(a) - Number(b)).map(([place, pointsValue]) => `<div class="point-cell"><span>P${place}</span><strong>${pointsValue}</strong></div>`).join('');
@@ -424,10 +436,10 @@
     elements.pointsSystem.innerHTML = finishPoints + bonusPoints;
   }
   function renderSeason() { const standings = calculateStandings(getSeason()); renderTabs(); renderOverview(standings); renderCarClassStats(); renderStandings(standings); renderSchedule(); renderRoundPicker(); renderRoundResults(); }
-  function legacyOpenDriverV1(name, scroll = true) { if (!getCareerDriver(name)) return; state.selectedDriver = name; renderProfileSelector(); renderDriverProfile(); if (scroll) document.querySelector('#driver-profile').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  function legacyOpenDriverV1(name, scroll = true) { if (!getCareerDriver(name)) return; state.selectedDriver = name; renderProfileSelector(); renderDriverProfile(); if (scroll) previewGo('driver-profile'); }
 
   document.addEventListener('click', (event) => { const button = event.target.closest('[data-driver-name]'); if (button) openDriver(button.dataset.driverName); });
-  elements.tabs.addEventListener('click', (event) => { const tab = event.target.closest('[data-season-index]'); if (tab) { state.seasonIndex = Number(tab.dataset.seasonIndex); state.standingsMode = seasonHasPointDrops(getSeason()) ? 'drops' : 'full'; state.roundIndex = 0; renderSeason(); } });
+  elements.tabs.addEventListener('click', (event) => { const tab = event.target.closest('[data-season-index]'); if (tab) { selectPreviewSeason(Number(tab.dataset.seasonIndex)); state.roundIndex = 0; renderSeason(); elements.tabs.querySelector('[data-season-index="' + tab.dataset.seasonIndex + '"]')?.focus({preventScroll:true}); } });
   elements.roundSelect.addEventListener('change', (event) => { state.roundIndex = Number(event.target.value); renderRoundResults(); renderPowerRankings(); });
   elements.driverSelect.addEventListener('change', (event) => openDriver(event.target.value, false));
   elements.driverProfile.addEventListener('click', (event) => { const button = event.target.closest('[data-profile-sort-section]'); if (!button) return; const section = button.dataset.profileSortSection; const key = button.dataset.profileSortKey; const [keyName, directionName] = profileSectionStateKeys[section]; if (state[keyName] === key) state[directionName] = state[directionName] === 'asc' ? 'desc' : 'asc'; else { state[keyName] = key; state[directionName] = profileSectionSortDefaults[section][key]; } renderDriverProfile(); });
@@ -438,7 +450,7 @@
   elements.standingsViewControls?.addEventListener('click', (event) => { const button = event.target.closest('[data-standings-mode]'); if (!button) return; state.standingsMode = button.dataset.standingsMode; renderSeason(); });
   elements.recordTypeTabs.addEventListener('click', (event) => { const tab = event.target.closest('[data-record-type]'); if (tab) { state.recordType = tab.dataset.recordType; renderRecords(); } });
   elements.records.addEventListener('click', (event) => { const button = event.target.closest('[data-lead-sort-key]'); if (!button) return; const key = button.dataset.leadSortKey; if (state.leadSortKey === key) state.leadSortDirection = state.leadSortDirection === 'asc' ? 'desc' : 'asc'; else { state.leadSortKey = key; state.leadSortDirection = leadSortDefaults[key]; } renderRecords(); });
-  elements.recordPositionTabs.addEventListener('click', (event) => { const tab = event.target.closest('[data-record-position]'); if (tab) { state.recordPosition = Number(tab.dataset.recordPosition); renderRecords(); } });
+  elements.recordPositionTabs.addEventListener('click', (event) => { const tab = event.target.closest('[data-record-position]'); if (tab) { state.recordPosition = tab.dataset.recordPosition; renderRecords(); } });
   elements.leadPeriodTabs.addEventListener('click', (event) => { const tab = event.target.closest('[data-lead-period]'); if (tab) { state.leadPeriod = tab.dataset.leadPeriod; renderRecords(); } });
   /*
    * Archive expansion.  Everything below reads directly from window.GTO_DATA so
@@ -597,47 +609,120 @@
     });
     return path;
   }
-  function enhProgressionData(season) {
+  function enhProgressionMetricControls(scope, active) {
+    return '<div class="segmented-controls progression-metric" role="group" aria-label="' + (scope === 'driver' ? 'Driver' : 'Team') + ' graph metric">' +
+      [['position', 'Championship Position'], ['points', 'Total Points']].map(([metric, label]) =>
+        '<button type="button" data-' + scope + '-progression-metric="' + metric + '" aria-pressed="' + (metric === active) + '">' + label + '</button>'
+      ).join('') + '</div>';
+  }
+  function enhStandingsChart(rounds, series, metric, scope, checkpoints) {
+    const showingPoints = metric === 'points';
+    const width = 1080; const height = 465; const margin = { top: checkpoints ? 38 : 24, right: 36, bottom: 61, left: 82 };
+    const plotWidth = width - margin.left - margin.right; const plotHeight = height - margin.top - margin.bottom;
+    const values = series.flatMap(({ values }) => values.filter(Number.isFinite));
+    const maxPosition = Math.max(1, ...values);
+    const low = Math.min(0, ...values); const high = Math.max(1, ...values);
+    const rawStep = (high - low) / 5; const magnitude = Math.pow(10, Math.floor(Math.log10(rawStep)));
+    const step = ([1, 2, 2.5, 5, 10].find((item) => item >= rawStep / magnitude) || 10) * magnitude;
+    const minPoints = Math.floor(low / step) * step; const maxPoints = Math.ceil(high / step) * step;
+    const ticks = showingPoints ? Array.from({ length: Math.round((maxPoints - minPoints) / step) + 1 }, (_, i) => minPoints + i * step)
+      : Array.from({ length: maxPosition }, (_, i) => i + 1);
+    const x = (index) => margin.left + (rounds.length === 1 ? plotWidth / 2 : index / (rounds.length - 1) * plotWidth);
+    const y = (value) => margin.top + plotHeight * (showingPoints ? (maxPoints - value) / (maxPoints - minPoints) : (value - 1) / Math.max(maxPosition - 1, 1));
+    const yLabel = showingPoints ? 'Total points' : 'Championship position';
+    const format = (value) => showingPoints ? constructorsPoints(value) : 'P' + value;
+    const grid = ticks.map((value) => '<line class="chart-grid" x1="' + margin.left + '" x2="' + (width - margin.right) + '" y1="' + y(value) + '" y2="' + y(value) + '"></line><text class="chart-axis" x="' + (margin.left - 11) + '" y="' + (y(value) + 5) + '" text-anchor="end">' + format(value) + '</text>').join('');
+    const labels = rounds.map((round, i) => '<text class="chart-axis" x="' + x(i) + '" y="' + (height - 33) + '" text-anchor="middle">R' + (round.index + 1) + '</text>').join('');
+    const checkpointMarkers = checkpoints ? rounds.map((round, index) => {
+      const count = checkpoints.get(round.index + 1);
+      if (!count) return '';
+      return '<line class="chart-checkpoint-line" x1="' + x(index) + '" x2="' + x(index) + '" y1="' + (margin.top - 6) + '" y2="' + (height - margin.bottom) + '"></line>' +
+        '<text class="chart-axis chart-checkpoint-label" x="' + x(index) + '" y="22" text-anchor="' + (index === rounds.length - 1 ? 'end' : 'middle') + '">' + count + ' drop' + (count === 1 ? '' : 's') + '</text>';
+    }).join('') : '';
+    const lines = series.filter((item) => item.visible).map(({ name, color, values, drops, notes }) => {
+      const points = values.map((value, index) => Number.isFinite(value) ? { x: x(index), y: y(value), value, round: rounds[index].index + 1, dropped: drops?.[index], note: notes?.[index] } : null);
+      return '<path class="progression-line" d="' + enhSvgLine(points) + '" stroke="' + color + '"><title>' + escapeHtml(name) + '</title></path>' +
+        points.filter(Boolean).map((point) => '<circle cx="' + point.x + '" cy="' + point.y + '"' +
+          (point.dropped ? ' class="progression-drop" r="5" fill="var(--card)" stroke="' + color + '" stroke-width="2"' : ' r="4" fill="' + color + '"') +
+          '><title>' + escapeHtml(name + ' · Round ' + point.round + ': ' + format(point.value) + (showingPoints ? ' points' : '') + (point.note ? ' · ' + point.note : point.dropped ? ' (dropped round)' : '')) + '</title></circle>').join('');
+    }).join('');
+    return '<div class="chart-scroll championship-progression-chart"><svg viewBox="0 0 ' + width + ' ' + height + '" role="img" aria-label="' + scope + ' ' + yLabel.toLowerCase() + ' after each completed race">' + grid + labels + checkpointMarkers + lines +
+      '<text class="chart-axis" x="' + (margin.left + plotWidth / 2) + '" y="' + (height - 9) + '" text-anchor="middle">Race rounds</text><text class="chart-axis" transform="translate(17 ' + (margin.top + plotHeight / 2) + ') rotate(-90)" text-anchor="middle">' + yLabel + '</text></svg></div>';
+  }
+  const seasonFourDropCheckpoints = new Map([[5, 1], [10, 2], [14, 3]]);
+  function enhProgressionData(season, finalStandings, applyingDrops, checkpoints) {
     const rounds = getArchiveRounds(season).filter(({ index }) => season.drivers.some((driver) => enhResultHasFinish(driver.results[index])));
     const names = season.drivers.map((driver) => driver.name);
     const series = Object.fromEntries(names.map((name) => [name, []]));
-    rounds.forEach((_, roundNumber) => {
-      const rows = calculateStandings(season, { applyChampionshipPointDrops: getStandingsUsePointDrops(season), applyChampionshipBonusPoints: true, rounds: rounds.slice(0, roundNumber + 1) });
-      const ranking = new Map(rows.map((driver, positionIndex) => [driver.name, positionIndex + 1]));
-      names.forEach((name) => series[name].push(ranking.get(name) || null));
+    const raceLabel = (index) => 'R' + (index + 1) + ' ' + season.races[index].name;
+    const finalDrops = new Map(finalStandings.map((driver) => [driver.name, driver.droppedRoundIds]));
+    let activeDrops = new Map();
+    const inactiveCheckpointDrops = new Set();
+    rounds.forEach((round, roundNumber) => {
+      const count = checkpoints?.get(round.index + 1);
+      const rows = calculateStandings(season, {
+        applyChampionshipPointDrops: applyingDrops, applyChampionshipBonusPoints: true,
+        rounds: rounds.slice(0, roundNumber + 1),
+        pointDropCount: checkpoints ? (count || 0) : undefined,
+        dropRoundsByDriver: checkpoints ? (count ? undefined : activeDrops) : finalDrops,
+      });
+      const standings = new Map(rows.map((driver) => [driver.name, driver]));
+      names.forEach((name) => {
+        const driver = standings.get(name);
+        if (!driver) { series[name].push(null); return; }
+        let dropped = !checkpoints && driver.droppedRoundIds.has(round.index);
+        let note = '';
+        if (count) {
+          const previous = activeDrops.get(name) || inactiveCheckpointDrops;
+          const excluded = [...driver.droppedRoundIds].filter((id) => !previous.has(id));
+          const restored = [...previous].filter((id) => !driver.droppedRoundIds.has(id));
+          dropped = excluded.length > 0 || restored.length > 0;
+          note = [excluded.length ? 'Dropped: ' + excluded.map(raceLabel).join(', ') : '',
+            restored.length ? 'Restored: ' + restored.map(raceLabel).join(', ') : ''].filter(Boolean).join(' · ');
+        }
+        series[name].push({ position: driver.championshipPosition, points: driver.points, dropped, note });
+      });
+      if (count) {
+        // Record the chosen rounds only when arriving at a checkpoint. Do not revise past points.
+        // Include drivers who have only missed rounds so far; their misses still count as drop slots.
+        activeDrops = new Map(season.drivers.map((driver) => [driver.name, standings.get(driver.name)?.droppedRoundIds ??
+          new Set(rounds.slice(0, count).map(({ index }) => index))]));
+      }
     });
-    return { rounds, names: names.filter((name) => series[name].some((value) => value)), series };
+    return { rounds, names: names.filter((name) => series[name].some(Boolean)), series };
   }
   function enhRenderProgression() {
     const container = elements.progressionChart; const controls = elements.progressionControls; if (!container || !controls) return;
-    const currentSeason = getSeason(); const data = enhProgressionData(currentSeason); const finalStandings = calculateStandings(currentSeason, { applyChampionshipPointDrops: getStandingsUsePointDrops(currentSeason), applyChampionshipBonusPoints: true });
+    const currentSeason = getSeason(); const applyingDrops = getStandingsUsePointDrops(currentSeason);
+    const finalStandings = calculateStandings(currentSeason, { applyChampionshipPointDrops: applyingDrops, applyChampionshipBonusPoints: true });
+    const checkpoints = applyingDrops && currentSeason.id === '4' ? seasonFourDropCheckpoints : null;
+    const data = enhProgressionData(currentSeason, finalStandings, applyingDrops, checkpoints);
+    const title = document.querySelector('#progression-title');
+    if (title) title.textContent = checkpoints ? 'Checkpoint Standings' : 'Standings progression';
     if (!state.progressionMode) state.progressionMode = 'all';
     if (!state.progressionSelected) state.progressionSelected = new Set();
     if (state.progressionMode === 'select' && !state.progressionSelected.size) finalStandings.slice(0, 5).forEach((driver) => state.progressionSelected.add(driver.name));
     const visible = state.progressionMode === 'all' ? new Set(data.names)
       : state.progressionMode === 'top5' ? new Set(finalStandings.slice(0, 5).map((driver) => driver.name))
         : state.progressionSelected;
-    controls.innerHTML = '<div class="segmented-controls">' +
+    const metric = state.driverProgressionMetric || 'position';
+    const description = document.querySelector('#progression-description');
+    if (description) description.textContent = (metric === 'points' ? 'Running points after each race.' : 'Championship position after each race. P1 is at the top.') +
+      (checkpoints ? ' Applies 1 drop after R5, 2 after R10, and 3 after R14. Hollow markers show a change in dropped results.' : applyingDrops ? ' Hollow markers show the dropped rounds used in the standings above.' : ' All rounds count.');
+    controls.innerHTML = enhProgressionMetricControls('driver', metric) + '<div class="segmented-controls">' +
       [['all', 'All Drivers'], ['top5', 'Top 5'], ['select', 'Select Drivers']].map((item) => '<button class="progression-mode" type="button" data-progression-mode="' + item[0] + '" aria-pressed="' + (state.progressionMode === item[0]) + '">' + item[1] + '</button>').join('') +
       '</div><div class="progression-legend">' + data.names.map((name) => '<button type="button" class="progression-legend-item" data-progression-driver="' + escapeHtml(name) + '" aria-pressed="' + visible.has(name) + '"><i style="background:' + enhColor(name) + '"></i>' + escapeHtml(name) + '</button>').join('') + '</div>';
     if (!data.rounds.length) { container.innerHTML = '<p class="no-results">No completed rounds are available for a standings progression graph.</p>'; return; }
-    const width = 1000; const height = 410; const margin = { top: 24, right: 24, bottom: 48, left: 54 };
-    const plotWidth = width - margin.left - margin.right; const plotHeight = height - margin.top - margin.bottom;
-    const positions = Math.max(...data.names.map((name) => Math.max(...data.series[name].filter(Boolean))), 1);
-    const x = (index) => margin.left + (data.rounds.length === 1 ? plotWidth / 2 : index / (data.rounds.length - 1) * plotWidth);
-    const y = (rank) => margin.top + (rank - 1) / Math.max(positions - 1, 1) * plotHeight;
-    const grid = Array.from({ length: positions }, (_, index) => '<line x1="' + margin.left + '" x2="' + (width - margin.right) + '" y1="' + y(index + 1) + '" y2="' + y(index + 1) + '" class="chart-grid"></line><text x="' + (margin.left - 10) + '" y="' + (y(index + 1) + 4) + '" class="chart-axis" text-anchor="end">P' + (index + 1) + '</text>').join('');
-    const labels = data.rounds.map((round, index) => '<text x="' + x(index) + '" y="' + (height - 18) + '" class="chart-axis" text-anchor="middle">R' + (index + 1) + '</text>').join('');
-    const lines = data.names.filter((name) => visible.has(name)).map((name) => {
-      const points = data.series[name].map((rank, index) => rank ? { x: x(index), y: y(rank) } : null);
-      return '<path class="progression-line" d="' + enhSvgLine(points) + '" stroke="' + enhColor(name) + '"><title>' + escapeHtml(name) + '</title></path>' +
-        points.filter(Boolean).map((point) => '<circle cx="' + point.x + '" cy="' + point.y + '" r="3.5" fill="' + enhColor(name) + '"><title>' + escapeHtml(name) + '</title></circle>').join('');
-    }).join('');
-    container.innerHTML = '<div class="chart-scroll"><svg viewBox="0 0 ' + width + ' ' + height + '" role="img" aria-label="Championship standings progression graph">' + grid + labels + lines + '</svg></div>';
+    container.innerHTML = enhStandingsChart(data.rounds, data.names.map((name) => ({
+      name, color: enhColor(name), visible: visible.has(name),
+      values: data.series[name].map((round) => round?.[metric] ?? null),
+      drops: data.series[name].map((round) => round?.dropped || false),
+      notes: data.series[name].map((round) => round?.note || '')
+    })), metric, 'Driver', checkpoints);
   }
   function enhStandingsHeader(label, key) {
     const active = state.sortKey === key;
-    return '<th scope="col"><button class="sort-button" type="button" data-sort-key="' + key + '" aria-pressed="' + active + '">' + label + ' <span class="sort-icon" aria-hidden="true">' + (active ? (state.sortDirection === 'asc' ? '↑' : '↓') : '↕') + '</span></button></th>';
+    return '<th scope="col"><button class="sort-button" type="button" data-sort-key="' + key + '" aria-pressed="' + active + '">' + label + ' <span class="sort-icon" aria-hidden="true">' + (active ? (state.sortDirection === 'asc' ? '↑' : '↓') : '↕︎') + '</span></button></th>';
   }
   Object.assign(sortDefaults, { positionsGained: 'desc', positionsLost: 'desc', netPositions: 'desc' });
   Object.assign(sortLabels, { positionsGained: 'total positions gained', positionsLost: 'total positions lost', netPositions: 'net positions gained/lost' });
@@ -754,7 +839,7 @@
     const sortDirection = profile ? state.constructorProfileSortDirection : state.constructorsSortDirection;
     const active = sortKey === key;
     const attribute = profile ? 'data-constructor-profile-sort-key' : 'data-constructor-sort-key';
-    return '<th><button class="sort-button" type="button" ' + attribute + '="' + key + '" aria-pressed="' + active + '">' + label + ' <span class="sort-icon" aria-hidden="true">' + (active ? (sortDirection === 'asc' ? '↑' : '↓') : '↕') + '</span></button></th>';
+    return '<th><button class="sort-button" type="button" ' + attribute + '="' + key + '" aria-pressed="' + active + '">' + label + ' <span class="sort-icon" aria-hidden="true">' + (active ? (sortDirection === 'asc' ? '↑' : '↓') : '↕︎') + '</span></button></th>';
   }
   function sortConstructorsTeams(teams) {
     const key = state.constructorsSortKey;
@@ -809,7 +894,7 @@
   const teamRoundSortDefaults = { name: 'asc', constructorsPoints: 'desc', driverPoints: 'desc', starters: 'desc' };
   function teamRoundSortHeader(label, key) {
     const active = state.teamResultsSortKey === key;
-    return '<th><button class="sort-button" type="button" data-team-results-sort-key="' + key + '" aria-pressed="' + active + '">' + label + ' <span class="sort-icon" aria-hidden="true">' + (active ? (state.teamResultsSortDirection === 'asc' ? '↑' : '↓') : '↕') + '</span></button></th>';
+    return '<th><button class="sort-button" type="button" data-team-results-sort-key="' + key + '" aria-pressed="' + active + '">' + label + ' <span class="sort-icon" aria-hidden="true">' + (active ? (state.teamResultsSortDirection === 'asc' ? '↑' : '↓') : '↕︎') + '</span></button></th>';
   }
   function renderTeamRoundResults(season, round) {
     const data = constructorsSeasonStandings(season);
@@ -835,7 +920,7 @@
   const enhRoundSortDefaults = { position: 'asc', name: 'asc', flags: 'desc', qualifyingPosition: 'asc', positionChange: 'desc', points: 'desc', lapsLed: 'desc', powerRanking: 'desc' };
   function enhRoundSortHeader(label, key) {
     const active = state.roundSortKey === key;
-    return '<th><button class="sort-button" type="button" data-round-sort-key="' + key + '" aria-pressed="' + active + '">' + label + ' <span class="sort-icon" aria-hidden="true">' + (active ? (state.roundSortDirection === 'asc' ? '↑' : '↓') : '↕') + '</span></button></th>';
+    return '<th><button class="sort-button" type="button" data-round-sort-key="' + key + '" aria-pressed="' + active + '">' + label + ' <span class="sort-icon" aria-hidden="true">' + (active ? (state.roundSortDirection === 'asc' ? '↑' : '↓') : '↕︎') + '</span></button></th>';
   }
   function enhSortRoundRows(rows, powerRankings) {
     return rows.slice().sort((a, b) => {
@@ -913,8 +998,8 @@
     return '<div class="profile-charts"><article><h4>Starting vs. finishing position</h4><p>Each point compares qualifying (horizontal) with finishing position (vertical). P1 is at the top and left.</p><div class="chart-scroll"><svg viewBox="0 0 ' + scatterWidth + ' ' + scatterHeight + '" role="img" aria-label="Qualifying position compared with finishing position">' + grid + '<line class="chart-axis-line" x1="' + margin + '" x2="' + (scatterWidth - margin) + '" y1="' + (scatterHeight - margin) + '" y2="' + (scatterHeight - margin) + '"></line><line class="chart-axis-line" x1="' + margin + '" x2="' + margin + '" y1="' + margin + '" y2="' + (scatterHeight - margin) + '"></line><text class="chart-axis" x="' + (scatterWidth / 2) + '" y="' + (scatterHeight - 8) + '" text-anchor="middle">Qualifying position</text><text class="chart-axis" transform="translate(13 ' + (scatterHeight / 2) + ') rotate(-90)" text-anchor="middle">Finishing position</text>' + dots + '</svg></div></article><article><h4>Finishing-position trend</h4><p>Every classified career finish in chronological order. P1 is at the top.</p><div class="chart-scroll"><svg viewBox="0 0 ' + lineWidth + ' ' + lineHeight + '" role="img" aria-label="Career finishing position trend">' + Array.from({ length: maxPosition }, (_, index) => '<line class="chart-grid" x1="42" x2="' + (lineWidth - 42) + '" y1="' + lineY(index + 1) + '" y2="' + lineY(index + 1) + '"></line>').join('') + '<path class="progression-line" stroke="' + enhColor(driver.name) + '" d="' + enhSvgLine(linePoints) + '"></path>' + linePoints.map((point, index) => '<circle cx="' + point.x + '" cy="' + point.y + '" r="4" fill="' + enhColor(driver.name) + '"><title>' + escapeHtml(enhRoundLabel(complete[index]) + ': P' + complete[index].position) + '</title></circle>').join('') + '</svg></div></article></div>';
   }
   function enhProfileTracks(driver) {
-    const rows = sortProfileSection([...new Set(enhAllRounds().map((round) => enhTrackName(round.race)))].map((track) => {
-      const stats = getStats(driver.entries.filter((entry) => enhTrackName(entry.race) === track));
+    const rows = sortProfileSection([...new Set(enhAllRounds().map((round) => trackHistoryName(round.race)))].map((track) => {
+      const stats = getStats(driver.entries.filter((entry) => trackHistoryName(entry.race) === track));
       return { track, starts: stats.completed.length, wins: stats.wins, podiums: stats.podiums, poles: stats.poles, avgFinish: stats.avgFinish, bestFinish: stats.completed.length ? Math.min(...stats.completed.map((entry) => entry.position)) : null, lapsLed: stats.lapsLed };
     }).filter((row) => row.starts), 'tracks');
     return '<section class="profile-panel"><div class="panel-title"><div><p class="eyebrow">Circuit form</p><h3>Track performance</h3></div><p>Every GTO circuit where this driver recorded a classified start.</p></div><div class="mini-table-shell"><table class="profile-table"><thead><tr>' + profileSectionHeader('Track', 'tracks', 'track') + profileSectionHeader('Starts', 'tracks', 'starts') + profileSectionHeader('Wins', 'tracks', 'wins') + profileSectionHeader('Podiums', 'tracks', 'podiums') + profileSectionHeader('Poles', 'tracks', 'poles') + profileSectionHeader('Avg. finish', 'tracks', 'avgFinish') + profileSectionHeader('Best finish', 'tracks', 'bestFinish') + profileSectionHeader('Laps led', 'tracks', 'lapsLed') + '</tr></thead><tbody>' + (rows.map((row) => '<tr><td><button type="button" class="profile-jump-link" data-profile-track="' + escapeHtml(row.track) + '">' + escapeHtml(row.track) + '</button></td><td>' + row.starts + '</td><td>' + (row.wins || '—') + '</td><td>' + (row.podiums || '—') + '</td><td>' + (row.poles || '—') + '</td><td>' + average(row.avgFinish) + '</td><td>' + position(row.bestFinish) + '</td><td>' + (row.lapsLed || '—') + '</td></tr>').join('') || '<tr><td colspan="8">No track results recorded.</td></tr>') + '</tbody></table></div></section>';
@@ -951,7 +1036,7 @@
   function enhExtraTable(scope, title, note, columns, rows, limit) {
     const sorted = enhExtraSortRows(scope, rows, columns); const displayed = limit ? sorted.slice(0, limit) : sorted;
     const sort = state.extraSorts[scope] || { key: columns[0].key, direction: columns[0].direction || 'desc' };
-    const header = (column) => '<th><button class="sort-button" type="button" data-extra-sort-scope="' + scope + '" data-extra-sort-key="' + column.key + '" aria-pressed="' + (sort.key === column.key) + '">' + column.label + ' <span class="sort-icon" aria-hidden="true">' + (sort.key === column.key ? (sort.direction === 'asc' ? '↑' : '↓') : '↕') + '</span></button></th>';
+    const header = (column) => '<th><button class="sort-button" type="button" data-extra-sort-scope="' + scope + '" data-extra-sort-key="' + column.key + '" aria-pressed="' + (sort.key === column.key) + '">' + column.label + ' <span class="sort-icon" aria-hidden="true">' + (sort.key === column.key ? (sort.direction === 'asc' ? '↑' : '↓') : '↕︎') + '</span></button></th>';
     const cell = (row, column) => column.render ? column.render(row) : escapeHtml(row[column.key] === null || row[column.key] === undefined ? '—' : row[column.key]);
     return '<section class="record-panel"><div class="panel-title"><div><p class="eyebrow">Series record</p><h3>' + title + '</h3></div><p>' + note + '</p></div><div class="mini-table-shell"><table class="profile-table"><thead><tr>' + columns.map(header).join('') + '</tr></thead><tbody>' + (displayed.map((row) => '<tr>' + columns.map((column) => '<td>' + cell(row, column) + '</td>').join('') + '</tr>').join('') || '<tr><td colspan="' + columns.length + '">No qualifying records are available.</td></tr>') + '</tbody></table></div></section>';
   }
@@ -1071,16 +1156,77 @@
     const definitions = [['poleWin', 'Pole → Win %', 'Poles', 'Wins from pole'], ['polePodium', 'Pole → Podium %', 'Poles', 'Podiums from pole'], ['top3Win', 'Top-3 Start → Win %', 'Top-3 starts', 'Wins'], ['top5Podium', 'Top-5 Start → Podium %', 'Top-5 starts', 'Podiums'], ['ledWin', 'Race Led → Win %', 'Races led', 'Wins']];
     elements.records.innerHTML = definitions.map((definition) => enhExtraTable('conversion-' + definition[0], definition[1], 'Opportunities show how often the situation occurred; N/A means no opportunity.', [{ key: 'driver', label: 'Driver', direction: 'asc', render: enhRecordDriver }, { key: 'opportunities', label: definition[2] }, { key: 'converted', label: definition[3] }, { key: 'rate', label: 'Conversion %', render: (row) => row.rate === null ? 'N/A' : row.rate.toFixed(1) + '%' }], enhConversionRows(definition[0]))).join('');
   }
+  function renderPositionMatrix(drivers, countsKey, eyebrow) {
+    const positions = Array.from({ length: 15 }, (_, index) => index + 1);
+    const tiers = positions.map((pos) => [...new Set(drivers.map((driver) => driver[countsKey][pos] || 0))]
+      .filter((value) => value > 0).sort((a, b) => b - a).slice(0, 3));
+    const labels = ['gold', 'silver', 'bronze'];
+    const scope = 'position-matrix-' + state.recordType;
+    const sort = state.extraSorts[scope] || { key: '1', direction: 'desc' };
+    const ranked = [...drivers].sort((a, b) => {
+      const order = sort.key === 'driver' ? a.name.localeCompare(b.name) : (a[countsKey][sort.key] || 0) - (b[countsKey][sort.key] || 0);
+      return order * (sort.direction === 'asc' ? 1 : -1) || a.name.localeCompare(b.name);
+    });
+    const header = (key, label, extra = '') => {
+      const active = sort.key === key;
+      return `<th scope="col"${extra}${active ? ` aria-sort="${sort.direction === 'asc' ? 'ascending' : 'descending'}"` : ''}><button type="button" class="sort-button" data-extra-sort-scope="${scope}" data-extra-sort-key="${key}">${label}<span aria-hidden="true">${active ? (sort.direction === 'asc' ? '▲' : '▼') : ''}</span></button></th>`;
+    };
+    const rows = ranked.map((driver) => {
+      const cells = positions.map((pos, index) => {
+        const count = driver[countsKey][pos] || 0;
+        const tier = count ? labels[tiers[index].indexOf(count)] : 'zero';
+        return `<td${tier ? ` class="position-count--${tier}" title="${tier === 'zero' ? 'No results at this position' : tier + ' in this column'}"` : ''}>${count}</td>`;
+      }).join('');
+      return `<tr><th scope="row" class="position-matrix-driver">${driverLink(driver.name, 'record-driver-link')}</th>${cells}</tr>`;
+    }).join('');
+    elements.records.innerHTML = `<div class="records-header"><div><p class="eyebrow">${eyebrow}</p><h3>All positions</h3></div><p>Career totals by position. Select a column to sort.</p></div>
+      <p class="position-matrix-legend"><span class="position-count--gold">Gold: most</span><span class="position-count--silver">Silver: second most</span><span class="position-count--bronze">Bronze: third most</span><span class="position-count--zero">Red: zero</span><span>Equal counts share a color.</span></p>
+      <div class="table-shell records-table-shell position-matrix-shell" tabindex="0" role="region" aria-label="${eyebrow} by driver, P1 to P15"><table class="records-table position-matrix"><thead><tr>${header('driver', 'Driver', ' class="position-matrix-driver"')}${positions.map((pos) => header(String(pos), 'P' + pos)).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
+  }
   function renderRecords() {
     renderRecordTypeTabs(); renderRecordPositionTabs(); renderLeadPeriodTabs();
     if (state.recordType === 'special') { renderSpecialRecords(); return; }
     if (state.recordType === 'lead-percentage') { renderLeadPercentageRecords(); return; }
     if (state.recordType === 'conversion') { renderConversionRates(); return; }
-    const drivers = getCareerDrivers(); const countsKey = state.recordType === 'race' ? 'positionCounts' : 'qualifyingCounts';
-    const count = (driver) => driver[countsKey][state.recordPosition] || 0;
-    const ranked = drivers.slice().sort((a, b) => count(b) - count(a) || b.completed.length - a.completed.length || a.name.localeCompare(b.name));
-    const label = state.recordType === 'race' ? (state.recordPosition === 1 ? 'Most wins' : 'Most P' + state.recordPosition + ' finishes') : (state.recordPosition === 1 ? 'Most poles' : 'Most P' + state.recordPosition + ' qualifying results');
-    elements.records.innerHTML = '<div class="records-header"><div><p class="eyebrow">' + (state.recordType === 'race' ? 'Race finishing positions' : 'Qualifying positions') + '</p><h3>' + label + '</h3></div><p>Every driver is ranked by career results at the selected position.</p></div><div class="table-shell records-table-shell"><table class="records-table"><thead><tr><th>Rank</th><th>Driver</th><th>P' + state.recordPosition + ' total</th><th>Race starts</th><th>Wins</th><th>Poles</th><th>Fastest laps</th><th>Laps led</th></tr></thead><tbody>' + ranked.map((driver, index) => '<tr><td class="standing-rank ' + (index < 3 && count(driver) ? 'top-three' : '') + '">' + (count(driver) ? String(index + 1).padStart(2, '0') : '—') + '</td><td>' + driverLink(driver.name, 'record-driver-link') + '</td><td class="record-total">' + count(driver) + '</td><td>' + driver.completed.length + '</td><td>' + (driver.wins || '—') + '</td><td>' + (driver.poles || '—') + '</td><td>' + (driver.fastestLaps || '—') + '</td><td>' + (driver.lapsLed || '—') + '</td></tr>').join('') + '</tbody></table></div>';
+    const drivers = getCareerDrivers();
+    const race = state.recordType === 'race';
+    const countsKey = race ? 'positionCounts' : 'qualifyingCounts';
+    const eyebrow = race ? 'Race finishing positions' : 'Qualifying positions';
+    if (state.recordPosition === 'all') { renderPositionMatrix(drivers, countsKey, eyebrow); return; }
+    const selected = state.recordPosition;
+    const isTop = selected.startsWith('top');
+    const limit = Number(isTop ? selected.slice(3) : selected);
+    const positions = isTop ? Array.from({ length: limit }, (_, index) => index + 1) : [limit];
+    const count = (driver) => positions.reduce((total, pos) => total + (driver[countsKey][pos] || 0), 0);
+    const ranked = drivers.map((driver) => ({ driver, total: count(driver) }))
+      .sort((a, b) => b.total - a.total || b.driver.completed.length - a.driver.completed.length || a.driver.name.localeCompare(b.driver.name))
+      .map(({driver, total}, index) => ({driver:driver.name, total, rank:total ? index + 1 : null, starts:driver.completed.length,
+        wins:driver.wins, poles:driver.poles, fastestLaps:driver.fastestLaps, lapsLed:driver.lapsLed}));
+    const scope = `position-leaderboard-${state.recordType}-${selected}`;
+    const sort = state.extraSorts[scope] || { key:'rank', direction:'asc' };
+    const columns = [
+      ['rank', 'Rank', (r) => r.rank ? String(r.rank).padStart(2, '0') : '—'],
+      ['driver', 'Driver', (r) => driverLink(r.driver, 'record-driver-link')],
+      ['total', isTop ? `Top ${limit} total` : `P${limit} total`, (r) => r.total],
+      ['starts', 'Race starts', (r) => r.starts],
+      ['wins', 'Wins'], ['poles', 'Poles'], ['fastestLaps', 'Fastest laps'], ['lapsLed', 'Laps led']
+    ];
+    const label = isTop ? `Most top ${limit} ${race ? 'finishes' : 'qualifying results'}`
+      : limit === 1 ? (race ? 'Most wins' : 'Most poles') : `Most P${limit} ${race ? 'finishes' : 'qualifying results'}`;
+    const sorted = [...ranked].sort((a, b) => {
+      if (sort.key === 'rank' && (a.rank === null || b.rank === null)) return (a.rank === null) - (b.rank === null);
+      const order = sort.key === 'driver' ? a.driver.localeCompare(b.driver) : a[sort.key] - b[sort.key];
+      return order * (sort.direction === 'asc' ? 1 : -1);
+    });
+    const headers = columns.map(([key, title]) => {
+      const active = sort.key === key;
+      return `<th scope="col"${active ? ` aria-sort="${sort.direction === 'asc' ? 'ascending' : 'descending'}"` : ''}><button type="button" class="sort-button" data-extra-sort-scope="${scope}" data-extra-sort-key="${key}">${title}<span aria-hidden="true">${active ? (sort.direction === 'asc' ? '▲' : '▼') : ''}</span></button></th>`;
+    }).join('');
+    const rows = sorted.map((row) => `<tr>${columns.map(([key, , render]) => {
+      const css = key === 'rank' ? `standing-rank${row.rank && row.rank <= 3 ? ' top-three' : ''}` : key === 'total' ? 'record-total' : '';
+      return `<td${css ? ` class="${css}"` : ''}>${render ? render(row) : (row[key] || '—')}</td>`;
+    }).join('')}</tr>`).join('');
+    elements.records.innerHTML = `<div class="records-header"><div><p class="eyebrow">${eyebrow}</p><h3>${label}</h3></div><p>Career results ${isTop ? `from P1 through P${limit}` : `at P${limit}`}. Select a column to sort.</p></div><div class="table-shell records-table-shell"><table class="records-table position-leaderboard"><thead><tr>${headers}</tr></thead><tbody>${rows}</tbody></table></div>`;
   }
   function enhH2H(nameA, nameB, kind, seasonFilter) {
     const meetings = enhAllRounds(seasonFilter).map((round) => {
@@ -1152,13 +1298,113 @@
       streak('Longest Qualifying H2H Streak', qualifying.aStreak, qualifying.bStreak);
     elements.comparisonContent.innerHTML = '<div class="comparison-key"><span><i style="background:' + enhColor(state.compareDriverA) + '"></i>' + escapeHtml(state.compareDriverA) + '</span><span><i style="background:' + enhColor(state.compareDriverB) + '"></i>' + escapeHtml(state.compareDriverB) + '</span><small>Highlighted values lead the selected comparison. H2H streak periods only include races where both drivers participated.</small></div><div class="table-shell comparison-table-shell"><table class="comparison-table"><thead><tr><th>' + escapeHtml(state.compareDriverA) + '</th><th>Statistic</th><th>' + escapeHtml(state.compareDriverB) + '</th></tr></thead><tbody>' + rows + h2hRows + '</tbody></table></div>';
   }
+  const trackHistoryName = window.GTO_TRACK_STATS.trackName;
+  let trackArchive = window.GTO_TRACK_STATS.build(seasons, getRoundLaps);
+  const trackBoard = document.getElementById('track-leaderboards');
+  const trackBoardState = { size:1, tracks:{key:'races',dir:'desc'}, drivers:{key:'led',dir:'desc'} };
+  const trackAscending = new Set(['name']);
+  const trackBoardColumns = {
+    tracks:[['name','Track'],['races','Total races'],['laps','Total laps'],['field','Average field'],
+      ['mostWins','Most Wins'],['overall','Track Overall']],
+    drivers:[['name','Driver'],['raced','Tracks raced'],['led','Tracks led'],['top3','Tracks in top 3'],['top5','Tracks in top 5']]
+  };
+  function trackBoardTable(scope, rows, contents) {
+    const {key,dir}=trackBoardState[scope];
+    const value = row => row[key];
+    const sorted=rows.slice().sort((a,b)=>{
+      const x=value(a),y=value(b);
+      if(x==null || y==null) return x==null && y==null ? a.name.localeCompare(b.name) : x==null ? 1 : -1;
+      return (typeof x==='string'?x.localeCompare(y):x-y)*(dir==='asc'?1:-1)||a.name.localeCompare(b.name);
+    });
+    const label=scope==='tracks'?'Circuit leaderboard':'Driver track leaderboard';
+    const headers=trackBoardColumns[scope].map(([column, title])=>{
+      const active=key===column;
+      return '<th scope="col"'+(active?' aria-sort="'+(dir==='asc'?'ascending':'descending')+'"':'')+
+        '><button class="sort-button" type="button" data-track-board="'+scope+'" data-track-column="'+column+'">'+title+
+        ' <span class="sort-icon" aria-hidden="true">'+(active?(dir==='asc'?'↑':'↓'):'↕')+'</span></button></th>';
+    }).join('');
+    return '<div class="table-shell track-board-scroll" tabindex="0" aria-label="'+label+' table"><table class="profile-table track-board-table" aria-label="'+label+'"><thead><tr>'+headers+
+      '</tr></thead><tbody>'+sorted.map(contents).join('')+'</tbody></table></div>';
+  }
+  function showMostWins(row) {
+    if (!row.mostWins) return '—';
+    const total='<strong class="track-leader-value">'+number.format(row.mostWins)+'</strong>';
+    return row.winLeaders.length===1
+      ? driverLink(row.winLeaders[0],'record-driver-link')+' '+total
+      : total+' <span class="track-tie">('+row.winLeaders.length+' drivers tied)</span>';
+  }
+  function showTrackOverall(row) {
+    const leaders=row.overallLeaders;
+    return leaders.length ? '<ol class="track-leader-list">'+leaders.slice(0,trackBoardState.size).map((leader,i)=>
+      '<li><span class="track-leader-place">'+(i+1)+'.</span> '+driverLink(leader.name,'record-driver-link')+
+      ' <span class="track-leader-value">'+leader.score.toFixed(1)+'</span> <small class="track-start-count">('+leader.starts+' '+(leader.starts===1?'start':'starts')+')</small></li>'
+    ).join('')+'</ol>'+(row.fastestLapExcluded?'<small class="track-rating-note">Fastest lap excluded</small>':'') : '—';
+  }
+  function trackOverallMethod() {
+    return '<details class="power-ranking-details track-overall-method"><summary>How Track Overall is calculated</summary>'+
+      '<p>Track Overall averages each driver’s Race Power Ranking scores at that circuit, then applies the same participation factor as Season Power Rankings: 0.85 + 0.15 × (starts ÷ completed races at the track). The score is out of 100 and is not rescaled to the track leader.</p>'+
+      '<p>Race weights: 45% finish, 15% qualifying, 20% laps led, 15% racecraft, and 5% fastest lap. Fastest lap is excluded at Daytona 50.0, Route X, and the Blue Moon oval. At those tracks, the other weights are scaled to total 100%; missing inputs are left out rather than scored as zero. Daytona Road Course is not excluded.</p></details>';
+  }
+  function renderTrackLeaderboards() {
+    const summary = trackArchive.trackRows.reduce((sum,row)=>sum+row.races,0);
+    const trackRows=trackBoardTable('tracks',trackArchive.trackRows,row=>{
+      const laps=row.laps===null?'—':number.format(row.laps)+(row.recordedLapRounds<row.races?' <small>(partial)</small>':'');
+      return '<tr><th scope="row"><button type="button" class="profile-jump-link" data-track-details="'+escapeHtml(row.name)+'">'+escapeHtml(row.name)+'</button></th>'+
+        '<td>'+row.races+'</td><td>'+laps+'</td><td>'+row.field.toFixed(1)+'</td>'+
+        '<td>'+showMostWins(row)+'</td><td>'+showTrackOverall(row)+'</td></tr>';
+    });
+    const driverRows=trackBoardTable('drivers',trackArchive.driverRows,row=>'<tr><th scope="row">'+driverLink(row.name,'record-driver-link')+'</th>'+
+      ['raced','led','top3','top5'].map(key=>'<td>'+row[key]+'</td>').join('')+'</tr>');
+    trackBoard.innerHTML='<section class="profile-panel" aria-labelledby="circuit-leaderboard-title"><div class="panel-title"><div><p class="eyebrow">'+trackArchive.trackRows.length+
+      ' tracks · '+summary+' completed races</p><h3 id="circuit-leaderboard-title">Circuit leaderboard</h3></div><div class="segmented-controls" aria-label="Driver leaders per track">'+
+      [1,3,5].map(n=>'<button type="button" data-track-leader-size="'+n+'" aria-pressed="'+(trackBoardState.size===n)+'">'+(n===1?'Leader only':'Top '+n)+'</button>').join('')+
+      '</div></div><p class="profile-filter-note">Total laps adds the recorded race distances once per race. Average field counts classified finishers. Sort Most Wins by win total and Track Overall by the leading rating.</p>'+trackOverallMethod()+trackRows+
+      '</section><section class="profile-panel" aria-labelledby="driver-track-leaderboard-title"><div class="panel-title"><div><p class="eyebrow">Across all seasons</p><h3 id="driver-track-leaderboard-title">Driver track leaderboard</h3></div></div>'+
+      '<p class="profile-filter-note">Counts use each track’s Track Overall ranking, not individual race finishes. Each track counts once per column. First overall also counts toward top 3 and top 5.</p>'+driverRows+'</section>';
+  }
+  function openTrackDetails(track) {
+    state.selectedTrack=track;
+    state.trackDetailExplicit=true;
+    renderTrackHistory();
+    previewGo('track-history');
+    const heading=document.getElementById('track-detail-title');
+    heading.focus({preventScroll:true});
+    document.getElementById('track-detail').scrollIntoView({block:'start',behavior:'instant'});
+  }
+  document.querySelector('.track-history-jumps').addEventListener('click',event=>{
+    const target=event.target.closest('[data-track-jump]');
+    if(!target) return;
+    const heading=document.getElementById(target.dataset.trackJump);
+    heading.tabIndex=-1;
+    heading.focus({preventScroll:true});
+    heading.scrollIntoView({block:'start',behavior:'instant'});
+  });
+  trackBoard.addEventListener('click',event=>{
+    const open=event.target.closest('[data-track-details]');
+    if(open){openTrackDetails(open.dataset.trackDetails); return;}
+    const button=event.target.closest('[data-track-leader-size],[data-track-column]');
+    if(!button) return;
+    const scope=button.dataset.trackBoard, key=button.dataset.trackColumn;
+    const selector=scope?'[data-track-board="'+scope+'"][data-track-column="'+key+'"]':'[data-track-leader-size="'+button.dataset.trackLeaderSize+'"]';
+    const scrollX=button.closest('.track-board-scroll')?.scrollLeft;
+    const top=button.getBoundingClientRect().top;
+    if(scope){
+      const sort=trackBoardState[scope];
+      trackBoardState[scope]={key,dir:sort.key===key?(sort.dir==='asc'?'desc':'asc'):(trackAscending.has(key)?'asc':'desc')};
+    } else trackBoardState.size=Number(button.dataset.trackLeaderSize);
+    renderTrackLeaderboards();
+    const replacement=trackBoard.querySelector(selector);
+    replacement?.focus({preventScroll:true});
+    if(scrollX!=null && replacement) replacement.closest('.track-board-scroll').scrollLeft=scrollX;
+    if(replacement) window.scrollBy({top:replacement.getBoundingClientRect().top-top,behavior:'instant'});
+  });
   function enhTrackRows(track) {
-    return enhAllRounds().filter((round) => enhTrackName(round.race) === track);
+    return trackArchive.trackRows.find(row=>row.name===track)?.rounds ?? [];
   }
   const trackSortDefaults = { driver: 'asc', starts: 'desc', wins: 'desc', podiums: 'desc', poles: 'desc', fastestLaps: 'desc', lapsLed: 'desc', avgFinish: 'asc', avgQualifying: 'asc' };
   function trackSortHeader(label, key) {
     const active = state.trackSortKey === key;
-    return '<th><button class="sort-button" type="button" data-track-sort-key="' + key + '" aria-pressed="' + active + '">' + label + ' <span class="sort-icon" aria-hidden="true">' + (active ? (state.trackSortDirection === 'asc' ? '↑' : '↓') : '↕') + '</span></button></th>';
+    return '<th><button class="sort-button" type="button" data-track-sort-key="' + key + '" aria-pressed="' + active + '">' + label + ' <span class="sort-icon" aria-hidden="true">' + (active ? (state.trackSortDirection === 'asc' ? '↑' : '↓') : '↕︎') + '</span></button></th>';
   }
   function sortTrackRows(rows) {
     return rows.slice().sort((a, b) => {
@@ -1171,11 +1417,11 @@
   }
   function renderTrackHistory() {
     if (!elements.trackHistoryControls || !elements.trackHistoryContent) return;
-    const tracks = [...new Set(enhAllRounds().map((round) => enhTrackName(round.race)))].sort((a, b) => a.localeCompare(b));
+    const tracks = trackArchive.trackRows.map(row=>row.name).sort((a,b)=>a.localeCompare(b));
     if (!state.selectedTrack || !tracks.includes(state.selectedTrack)) state.selectedTrack = tracks[0] || '';
     elements.trackHistoryControls.innerHTML = '<label class="track-picker">Choose track<select data-track-select>' + tracks.map((track) => '<option value="' + escapeHtml(track) + '"' + (track === state.selectedTrack ? ' selected' : '') + '>' + escapeHtml(track) + '</option>').join('') + '</select></label>';
     const rounds = enhTrackRows(state.selectedTrack);
-    const entries = enhAllEntries().filter((entry) => enhTrackName(entry.race) === state.selectedTrack);
+    const entries = enhAllEntries().filter((entry) => trackHistoryName(entry.race) === state.selectedTrack);
     const driverRows = enhCareerNames().map((name) => {
       const stats = getStats(entries.filter((entry) => entry.name === name).map((entry) => entry.result));
       return { driver: name, ...stats, starts: stats.completed.length };
@@ -1437,7 +1683,7 @@
     assignSeasonPowerRanks(rows);
     return rows;
   }
-  function getRacePowerRankings(season, round) {
+  function getRacePowerRankings(season, round, {includeFastestLap=true}={}) {
     if (!round) return [];
     const starterCount = season.drivers.filter((driver) => enhResultHasFinish(driver.results[round.index])).length;
     const scheduledLaps = getRoundLaps(round.race);
@@ -1447,14 +1693,16 @@
         name: driver.name,
         metrics: {
           finish: enhResultHasFinish(result) ? result.position : null, qualifying: enhResultHasQualifying(result) ? result.qualifyingPosition : null,
-          fastestLaps: result.fastestLap ? 100 : 0,
+          fastestLaps: includeFastestLap ? (result.fastestLap ? 100 : 0) : null,
           lapsLed: scheduledLaps ? Math.max(0, Math.min(100, (result.lapsLed || 0) / scheduledLaps * 100)) : null,
           movement: enhRacecraftScore(result, starterCount)
         },
         scores: {}
       };
     }).filter((row) => row.metrics.finish !== null || row.metrics.qualifying !== null);
-    const rankings = finalizePowerRankings(rows, ['finish', 'qualifying', 'fastestLaps', 'lapsLed', 'movement'], { finish: 0.45, qualifying: 0.15, lapsLed: 0.20, movement: 0.15, fastestLaps: 0.05 }, ['movement', 'fastestLaps'], { finish: 'softened-low', qualifying: 'softened-low' });
+    const metrics = ['finish','qualifying','lapsLed','movement'];
+    if(includeFastestLap) metrics.splice(2,0,'fastestLaps');
+    const rankings = finalizePowerRankings(rows, metrics, { finish: 0.45, qualifying: 0.15, lapsLed: 0.20, movement: 0.15, fastestLaps: 0.05 }, ['movement', 'fastestLaps'], { finish: 'softened-low', qualifying: 'softened-low' });
     rankings.forEach((row) => {
       if (['finish', 'qualifying', 'lapsLed', 'movement', 'fastestLaps'].every((metric) => row.scores[metric] === 100)) row.overall = 100;
     });
@@ -1466,7 +1714,7 @@
     const sortKey = mode === 'season' ? state.powerSeasonSortKey : state.powerRaceSortKey;
     const sortDirection = mode === 'season' ? state.powerSeasonSortDirection : state.powerRaceSortDirection;
     const active = sortKey === metric;
-    return '<th><button class="sort-button" type="button" data-power-sort-mode="' + mode + '" data-power-sort-key="' + metric + '" aria-pressed="' + active + '">' + powerMetricLabels[metric] + ' <span class="sort-icon" aria-hidden="true">' + (active ? (sortDirection === 'asc' ? '↑' : '↓') : '↕') + '</span></button></th>';
+    return '<th><button class="sort-button" type="button" data-power-sort-mode="' + mode + '" data-power-sort-key="' + metric + '" aria-pressed="' + active + '">' + powerMetricLabels[metric] + ' <span class="sort-icon" aria-hidden="true">' + (active ? (sortDirection === 'asc' ? '↑' : '↓') : '↕︎') + '</span></button></th>';
   }
   function sortPowerRankings(rows, mode) {
     const key = mode === 'season' ? state.powerSeasonSortKey : state.powerRaceSortKey;
@@ -1529,7 +1777,7 @@
     if (changedDriver) state.profileTab = 'overview';
     state.profileRaceSeason = driver.seasons.slice().sort((a, b) => b.seasonIndex - a.seasonIndex)[0]?.season.id || 'all';
     renderProfileSelector(); renderDriverProfile();
-    if (scroll !== false) document.querySelector('#driver-profile').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (scroll !== false) previewGo('driver-profile');
     return true;
   }
   function setupEnhancedArchive() {
@@ -1577,6 +1825,13 @@
     });
     elements.progressionControls?.addEventListener('click', (event) => {
       const mode = event.target.closest('[data-progression-mode]'); const driver = event.target.closest('[data-progression-driver]');
+      const metric = event.target.closest('[data-driver-progression-metric]');
+      if (metric) {
+        state.driverProgressionMetric = metric.dataset.driverProgressionMetric;
+        enhRenderProgression();
+        elements.progressionControls.querySelector('[data-driver-progression-metric][aria-pressed="true"]')?.focus({ preventScroll: true });
+        return;
+      }
       if (mode) state.progressionMode = mode.dataset.progressionMode;
       if (driver) { state.progressionMode = 'select'; const name = driver.dataset.progressionDriver; state.progressionSelected.has(name) ? state.progressionSelected.delete(name) : state.progressionSelected.add(name); }
       if (mode || driver) enhRenderProgression();
@@ -1615,23 +1870,25 @@
     elements.driverProfile.addEventListener('click', (event) => {
       const race = event.target.closest('[data-profile-race-season-index]');
       if (race) {
-        state.seasonIndex = Number(race.dataset.profileRaceSeasonIndex);
+        selectPreviewSeason(Number(race.dataset.profileRaceSeasonIndex));
         const archiveRoundIndex = getArchiveRounds(getSeason()).findIndex(({ index }) => index === Number(race.dataset.profileRaceRoundIndex));
         if (archiveRoundIndex < 0) return;
         state.roundIndex = archiveRoundIndex; renderSeason();
-        document.querySelector('#results')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        previewGo('results');
         return;
       }
       const track = event.target.closest('[data-profile-track]');
       if (!track) return;
-      state.selectedTrack = track.dataset.profileTrack; renderTrackHistory();
-      document.querySelector('#track-history')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      openTrackDetails(track.dataset.profileTrack);
     });
     elements.records.addEventListener('click', (event) => {
       const winnerStart = event.target.closest('[data-winner-start]');
       if (winnerStart) { state.winnerStartFilter = Number(winnerStart.dataset.winnerStart); renderRecords(); return; }
       const button = event.target.closest('[data-extra-sort-scope]'); if (!button) return; const scope = button.dataset.extraSortScope; const key = button.dataset.extraSortKey; const current = state.extraSorts[scope];
-      state.extraSorts[scope] = current && current.key === key ? { key, direction: current.direction === 'asc' ? 'desc' : 'asc' } : { key, direction: 'desc' }; renderRecords();
+      const isMatrix = scope.startsWith('position-matrix-'), isLeaderboard = scope.startsWith('position-leaderboard-');
+      const prior = current || (isMatrix ? { key: '1', direction: 'desc' } : isLeaderboard ? { key: 'rank', direction: 'asc' } : null);
+      const ascending = ((isMatrix || isLeaderboard) && key === 'driver') || (isLeaderboard && key === 'rank');
+      state.extraSorts[scope] = prior && prior.key === key ? { key, direction: prior.direction === 'asc' ? 'desc' : 'asc' } : { key, direction: ascending ? 'asc' : 'desc' }; renderRecords();
     });
     elements.records.addEventListener('change', (event) => {
       if (!event.target.matches('[data-special-record-filter]')) return;
@@ -1643,12 +1900,12 @@
       if (event.target.matches('[data-comparison-season]')) state.compareSeason = event.target.value;
       renderComparison();
     });
-    elements.trackHistoryControls.addEventListener('change', (event) => { if (event.target.matches('[data-track-select]')) { state.selectedTrack = event.target.value; renderTrackHistory(); } });
+    elements.trackHistoryControls.addEventListener('change', (event) => { if (event.target.matches('[data-track-select]')) { state.trackDetailExplicit=true; state.selectedTrack = event.target.value; renderTrackHistory(); previewSave('track-history',true); elements.trackHistoryControls.querySelector('select')?.focus({preventScroll:true}); } });
     elements.trackHistoryContent.addEventListener('click', (event) => {
       const sort = event.target.closest('[data-track-sort-key]');
       if (sort) { const key = sort.dataset.trackSortKey; if (state.trackSortKey === key) state.trackSortDirection = state.trackSortDirection === 'asc' ? 'desc' : 'asc'; else { state.trackSortKey = key; state.trackSortDirection = trackSortDefaults[key]; } renderTrackHistory(); return; }
       const race = event.target.closest('[data-track-season-index]'); if (!race) return;
-      state.seasonIndex = Number(race.dataset.trackSeasonIndex); state.roundIndex = Number(race.dataset.trackRoundIndex); renderSeason(); document.querySelector('#results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      selectPreviewSeason(Number(race.dataset.trackSeasonIndex)); state.roundIndex = Number(race.dataset.trackRoundIndex); renderSeason(); previewGo('results');
     });
     elements.didYouKnow.addEventListener('click', (event) => { if (event.target.closest('[data-next-fact]')) { renderDidYouKnow(); restartDidYouKnowTimer(); } });
     const backButton = elements.backToTop;
@@ -1675,13 +1932,14 @@
   }
   function renderRoundResults() {
     const sourceSeason = getSeason();
-    if (sourceSeason.scheduleOnly) {
+    const selected = getScheduleRounds(sourceSeason)[state.roundIndex];
+    if (sourceSeason.scheduleOnly && !sourceSeason.drivers.some((driver) => enhResultHasFinish(driver.results[selected?.index]))) {
       const round = sourceSeason.races[state.roundIndex];
       if (!round) { elements.roundResults.innerHTML = '<p class="no-results">No round is selected.</p>'; return; }
       elements.roundResults.innerHTML = '<div class="round-results-header"><div><p class="round-label">' + escapeHtml(sourceSeason.name) + ' — Round ' + (state.roundIndex + 1) + ' · ' + escapeHtml(round.label || 'Race details unavailable') + '</p><h3>' + escapeHtml(round.name || 'TBC') + '</h3></div><p>Schedule only</p></div><p class="no-results">Results will appear after this round has been recorded.</p>';
       return;
     }
-    const archiveRounds = getArchiveRounds(sourceSeason); const round = archiveRounds[state.roundIndex];
+    const round = selected;
     if (!round) { elements.roundResults.innerHTML = '<p class="no-results">No round is selected.</p>'; return; }
     const classifiedRows = sourceSeason.drivers.map((driver) => ({ name: driver.name, result: driver.results[round.index] || {} }))
       .filter((entry) => enhResultHasFinish(entry.result) || enhResultHasQualifying(entry.result))
@@ -1691,7 +1949,7 @@
     const hasZayResult = classifiedRows.some((entry) => entry.name === 'Zay Smitty');
     const rows = hasZayResult ? sortedRows : sortedRows.concat({ name: 'Zay Smitty', result: { position: null, qualifyingPosition: null, points: 0, lapsLed: 0, pole: false, fastestLap: false }, dotdOnly: true });
     const indicators = (entry) => (entry.result.pole ? '<span class="result-badge pole-badge">Pole</span>' : '') + (entry.result.fastestLap ? '<span class="result-badge fl-badge">FL</span>' : '') + (entry.result.pole && championshipInvertRounds[sourceSeason.id]?.has(round.index) ? '<span class="result-badge invert-badge">(Invert)</span>' : '') + (entry.name === 'Zay Smitty' ? '<span class="result-badge dotd-badge">DOTD</span>' : '');
-    const sortControl = (label, key) => '<button class="sort-button" type="button" data-round-sort-key="' + key + '" aria-pressed="' + (state.roundSortKey === key) + '">' + label + ' <span class="sort-icon" aria-hidden="true">' + (state.roundSortKey === key ? (state.roundSortDirection === 'asc' ? '↑' : '↓') : '↕') + '</span></button>';
+    const sortControl = (label, key) => '<button class="sort-button" type="button" data-round-sort-key="' + key + '" aria-pressed="' + (state.roundSortKey === key) + '">' + label + ' <span class="sort-icon" aria-hidden="true">' + (state.roundSortKey === key ? (state.roundSortDirection === 'asc' ? '↑' : '↓') : '↕︎') + '</span></button>';
     const sortControls = '<div class="result-sort-controls" aria-label="Sort race results"><span>Sort results</span><div>' + sortControl('Finish', 'position') + sortControl('Driver', 'name') + sortControl('Qualifying', 'qualifyingPosition') + sortControl('Laps led', 'lapsLed') + sortControl('Points', 'points') + sortControl('Power', 'powerRanking') + '</div></div>';
     const cards = rows.map((entry) => '<div class="result-row"><span class="result-position">' + position(entry.result.position) + '</span><div class="result-name">' + driverLink(entry.name, 'result-driver-link') + '<span class="result-indicators">' + indicators(entry) + '</span></div><span class="result-qualifying">' + position(entry.result.qualifyingPosition) + '<small>Qualifying</small></span><span class="result-laps-led">' + (entry.result.lapsLed || '—') + '<span>Laps led</span></span><span class="result-points">' + (entry.dotdOnly ? '0' : (entry.result.points ?? '—')) + '<span>Points</span></span><span class="result-power-ranking">' + (entry.dotdOnly ? '—' : powerScore(powerByDriver.get(entry.name)?.overall)) + '<span>Power</span></span></div>').join('');
     elements.roundResults.innerHTML = '<div class="round-results-header"><div><p class="round-label">' + escapeHtml(sourceSeason.name) + ' — Round ' + (state.roundIndex + 1) + ' · ' + escapeHtml(round.race.label || 'Race details unavailable') + '</p><h3>' + escapeHtml(round.race.name || 'TBC') + '</h3></div><p>' + classifiedRows.length + ' driver result' + (classifiedRows.length === 1 ? '' : 's') + '</p></div>' + sortControls + '<div class="results-list">' + (cards || '<p class="no-results">No classified result recorded.</p>') + '</div>' + renderTeamRoundResults(sourceSeason, round);
@@ -1703,7 +1961,7 @@
     const defaultColumn = orderedColumns.find((column) => column.defaultSort) || orderedColumns[0];
     const sorted = enhExtraSortRows(scope, rows, orderedColumns); const displayed = limit ? sorted.slice(0, limit) : sorted;
     const sort = state.extraSorts[scope] || { key: defaultColumn.key, direction: defaultColumn.direction || 'desc' };
-    const header = (column) => '<th><button class="sort-button" type="button" data-extra-sort-scope="' + scope + '" data-extra-sort-key="' + column.key + '" aria-pressed="' + (sort.key === column.key) + '">' + column.label + ' <span class="sort-icon" aria-hidden="true">' + (sort.key === column.key ? (sort.direction === 'asc' ? '↑' : '↓') : '↕') + '</span></button></th>';
+    const header = (column) => '<th><button class="sort-button" type="button" data-extra-sort-scope="' + scope + '" data-extra-sort-key="' + column.key + '" aria-pressed="' + (sort.key === column.key) + '">' + column.label + ' <span class="sort-icon" aria-hidden="true">' + (sort.key === column.key ? (sort.direction === 'asc' ? '↑' : '↓') : '↕︎') + '</span></button></th>';
     const cell = (row, column) => column.render ? column.render(row) : escapeHtml(row[column.key] === null || row[column.key] === undefined ? '—' : row[column.key]);
     return '<section class="record-panel"><div class="panel-title"><div><p class="eyebrow">Series record</p><h3>' + title + '</h3></div><p>' + note + '</p></div><div class="mini-table-shell"><table class="profile-table"><thead><tr>' + orderedColumns.map(header).join('') + '</tr></thead><tbody>' + (displayed.map((row) => '<tr>' + orderedColumns.map((column) => '<td>' + cell(row, column) + '</td>').join('') + '</tr>').join('') || '<tr><td colspan="' + orderedColumns.length + '">No records are available.</td></tr>') + '</tbody></table></div></section>';
   }
@@ -2147,7 +2405,7 @@
   }
   function predictionHeader(label, key) {
     const active = state.predictionSortKey === key;
-    return '<th><button class="sort-button" type="button" data-prediction-sort-key="' + key + '" aria-pressed="' + active + '">' + label + ' <span class="sort-icon" aria-hidden="true">' + (active ? (state.predictionSortDirection === 'asc' ? '↑' : '↓') : '↕') + '</span></button></th>';
+    return '<th><button class="sort-button" type="button" data-prediction-sort-key="' + key + '" aria-pressed="' + active + '">' + label + ' <span class="sort-icon" aria-hidden="true">' + (active ? (state.predictionSortDirection === 'asc' ? '↑' : '↓') : '↕︎') + '</span></button></th>';
   }
   function predictionAveragePosition(value) { return Number.isFinite(value) ? value.toFixed(2) : '—'; }
   function predictionRatingDetails(row) {
@@ -2199,7 +2457,7 @@
     const activeKey = view === 'all' ? state.predictionH2HAllSortKey : state.predictionH2HDriverSortKey;
     const direction = view === 'all' ? state.predictionH2HAllSortDirection : state.predictionH2HDriverSortDirection;
     const active = activeKey === key;
-    return '<th><button class="sort-button" type="button" data-prediction-h2h-sort-key="' + key + '" aria-pressed="' + active + '">' + label + ' <span class="sort-icon" aria-hidden="true">' + (active ? (direction === 'asc' ? '↑' : '↓') : '↕') + '</span></button></th>';
+    return '<th><button class="sort-button" type="button" data-prediction-h2h-sort-key="' + key + '" aria-pressed="' + active + '">' + label + ' <span class="sort-icon" aria-hidden="true">' + (active ? (direction === 'asc' ? '↑' : '↓') : '↕︎') + '</span></button></th>';
   }
   function predictionHeadToHeadSortMenu(view) {
     const key = view === 'all' ? state.predictionH2HAllSortKey : state.predictionH2HDriverSortKey;
@@ -2356,7 +2614,7 @@
   function teamSortHeader(label, key, scope) {
     const current = state.teamSorts?.[scope] || { key: teamTableDefaults[key] ? key : 'name', direction: teamTableDefaults[key] || 'asc' };
     const active = current.key === key;
-    return '<th><button class="sort-button" type="button" data-team-sort-scope="' + scope + '" data-team-sort-key="' + key + '" aria-pressed="' + active + '">' + label + ' <span class="sort-icon" aria-hidden="true">' + (active ? (current.direction === 'asc' ? '↑' : '↓') : '↕') + '</span></button></th>';
+    return '<th><button class="sort-button" type="button" data-team-sort-scope="' + scope + '" data-team-sort-key="' + key + '" aria-pressed="' + active + '">' + label + ' <span class="sort-icon" aria-hidden="true">' + (active ? (current.direction === 'asc' ? '↑' : '↓') : '↕︎') + '</span></button></th>';
   }
   function teamSortRows(rows, scope, fallback = 'name') {
     const sort = state.teamSorts?.[scope] || { key: fallback, direction: teamTableDefaults[fallback] || 'asc' };
@@ -2372,17 +2630,27 @@
     return '<div class="team-stat-grid team-season-summary">' + card('Constructors position', 'P' + team.position) + card('Constructors points', constructorsPoints(team.seasonPoints)) + card('Average points', constructorsPoints(team.averagePoints)) + card('Total driver points', number.format(team.totalDriverPoints)) + card('Wins', team.wins) + card('Podiums', team.podiums) + card('Poles', team.poles) + card('Fastest laps', team.fastestLaps) + card('Laps led', team.lapsLed) + card('Average finish', average(team.avgFinish)) + card('Average qualifying', average(team.avgQualifying)) + card('Best finish', position(team.bestFinish)) + card('Best qualifying', position(team.bestQualifying)) + '</div>';
   }
   function renderTeamProgression(season, selectedTeamId) {
-    const data = teamSeasonData(season); const rounds = getArchiveRounds(season); const visible = state.teamProgressionMode === 'select' ? data.teams.filter((team) => state.teamProgressionSelected.has(team.id)) : data.teams;
-    const lines = visible.length ? visible : data.teams.filter((team) => team.id === selectedTeamId);
-    const values = lines.flatMap((team) => { let total = 0; return rounds.map((round) => { total += team.roundAverages.find((row) => row.index === round.index)?.averagePoints || 0; return total; }); });
-    if (!rounds.length || !lines.length) return '<p class="no-profile">No completed team rounds are available for a progression graph.</p>';
-    const width = 900; const height = 350; const margin = { top: 30, right: 30, bottom: 58, left: 64 }; const maxValue = Math.max(1, ...values); const plotWidth = width - margin.left - margin.right; const plotHeight = height - margin.top - margin.bottom;
-    const x = (index) => margin.left + (rounds.length < 2 ? plotWidth / 2 : index / (rounds.length - 1) * plotWidth); const y = (value) => margin.top + plotHeight - value / maxValue * plotHeight;
-    const grid = Array.from({ length: 5 }, (_, index) => { const value = maxValue * index / 4; return '<line class="chart-grid" x1="' + margin.left + '" x2="' + (width - margin.right) + '" y1="' + y(value) + '" y2="' + y(value) + '"></line><text class="chart-axis" x="' + (margin.left - 9) + '" y="' + (y(value) + 4) + '" text-anchor="end">' + constructorsPoints(value) + '</text>'; }).join('');
-    const svgLines = lines.map((team) => { let cumulative = 0; const pts = rounds.map((round, index) => { cumulative += team.roundAverages.find((row) => row.index === round.index)?.averagePoints || 0; return { x: x(index), y: y(cumulative), value: cumulative, round }; }); const color = teamVisual(team).primary; return '<path class="progression-line team-progression-line" stroke="' + color + '" d="' + enhSvgLine(pts) + '"></path>' + pts.map((point) => '<circle cx="' + point.x + '" cy="' + point.y + '" r="4" fill="' + color + '"><title>' + escapeHtml(team.name + ' · Round ' + (point.round.index + 1) + ': ' + constructorsPoints(point.value) + ' points') + '</title></circle>').join(''); }).join('');
-    const labels = rounds.map((round, index) => '<text class="chart-axis" x="' + x(index) + '" y="' + (height - 27) + '" text-anchor="middle">R' + (round.index + 1) + '</text>').join('');
-    const legend = data.teams.map((team) => '<button type="button" data-team-progression-driver="' + team.id + '" aria-pressed="' + (state.teamProgressionMode === 'select' && state.teamProgressionSelected.has(team.id)) + '"><i style="background:' + teamVisual(team).primary + '"></i>' + escapeHtml(team.name) + '</button>').join('');
-    return '<div class="team-progression-controls"><div class="segmented-controls"><button type="button" data-team-progression-mode="all" aria-pressed="' + (state.teamProgressionMode !== 'select') + '">All Teams</button><button type="button" data-team-progression-mode="select" aria-pressed="' + (state.teamProgressionMode === 'select') + '">Select Teams</button></div><div class="team-progression-legend" aria-label="Toggle team lines">' + legend + '</div></div><div class="chart-scroll team-progression-chart"><svg viewBox="0 0 ' + width + ' ' + height + '" role="img" aria-label="Cumulative constructors points after every round"><line class="chart-axis-line" x1="' + margin.left + '" x2="' + (width - margin.right) + '" y1="' + (height - margin.bottom) + '" y2="' + (height - margin.bottom) + '"></line><line class="chart-axis-line" x1="' + margin.left + '" x2="' + margin.left + '" y1="' + margin.top + '" y2="' + (height - margin.bottom) + '"></line>' + grid + svgLines + labels + '<text class="chart-axis" x="' + (margin.left + plotWidth / 2) + '" y="' + (height - 9) + '" text-anchor="middle">Race rounds</text><text class="chart-axis" transform="translate(16 ' + (margin.top + plotHeight / 2) + ') rotate(-90)" text-anchor="middle">Cumulative constructors points</text></svg></div>';
+    const { teams } = teamSeasonData(season);
+    const rounds = getArchiveRounds(season).filter(({ index }) => season.drivers.some((driver) => enhResultHasFinish(driver.results[index])));
+    if (!rounds.length || !teams.length) return '<p class="no-profile">No completed team rounds are available for a progression graph.</p>';
+    const metric = state.teamProgressionMetric || 'points';
+    const selected = state.teamProgressionMode === 'select';
+    const totals = new Map(teams.map((team) => [team.id, 0]));
+    const results = new Map(teams.map((team) => [team.id, []]));
+    rounds.forEach((round) => {
+      teams.forEach((team) => {
+        const score = team.roundAverages.find((entry) => entry.index === round.index)?.averagePoints || 0;
+        totals.set(team.id, totals.get(team.id) + score);
+      });
+      teams.slice().sort((a, b) => totals.get(b.id) - totals.get(a.id) || a.name.localeCompare(b.name)).forEach((team, index) => {
+        results.get(team.id).push(metric === 'points' ? totals.get(team.id) : index + 1);
+      });
+    });
+    const visible = (id) => !selected || (state.teamProgressionSelected.size ? state.teamProgressionSelected.has(id) : id === selectedTeamId);
+    const legend = teams.map((team) => '<button type="button" data-team-progression-driver="' + team.id + '" aria-pressed="' + visible(team.id) + '"><i style="background:' + teamVisual(team).primary + '"></i>' + escapeHtml(team.name) + '</button>').join('');
+    return '<div class="team-progression-controls">' + enhProgressionMetricControls('team', metric) +
+      '<div class="segmented-controls" role="group" aria-label="Teams to show"><button type="button" data-team-progression-mode="all" aria-pressed="' + !selected + '">All Teams</button><button type="button" data-team-progression-mode="select" aria-pressed="' + selected + '">Select Teams</button></div><div class="team-progression-legend" aria-label="Toggle team lines">' + legend + '</div></div>' +
+      enhStandingsChart(rounds, teams.map((team) => ({ name: team.name, color: teamVisual(team).primary, visible: visible(team.id), values: results.get(team.id) })), metric, 'Constructors');
   }
   function renderTeamProfile(team, season) {
     const data = teamSeasonData(season); const contributors = teamSortRows(team.active.map((member) => ({ name: member.name, driver: member.driver, starts: member.driver.completed.length, points: member.driver.points, averagePoints: member.driver.completed.length ? member.driver.points / member.driver.completed.length : null, wins: member.driver.wins, podiums: member.driver.podiums, poles: member.driver.poles, fastestLaps: member.driver.fastestLaps, lapsLed: member.driver.lapsLed, avgFinish: member.driver.avgFinish, avgQualifying: member.driver.avgQualifying })), 'team-contributions', 'points');
@@ -2390,7 +2658,7 @@
     const roster = team.members.map((member) => member.driver ? '<article class="team-roster-card"><div>' + teamLogo(team, true) + '<div><h4>' + driverLink(member.name, 'record-driver-link') + '</h4><p>P' + member.driver.championshipPosition + ' · ' + number.format(member.driver.points) + ' pts</p></div></div><dl><div><dt>Avg finish</dt><dd>' + average(member.driver.avgFinish) + '</dd></div><div><dt>Wins</dt><dd>' + member.driver.wins + '</dd></div><div><dt>Podiums</dt><dd>' + member.driver.podiums + '</dd></div><div><dt>Poles</dt><dd>' + member.driver.poles + '</dd></div><div><dt>Fastest laps</dt><dd>' + member.driver.fastestLaps + '</dd></div></dl></article>' : '<article class="team-roster-card is-inactive"><div>' + teamLogo(team, true) + '<div><h4>' + escapeHtml(member.name) + '</h4><p>Did not compete in ' + escapeHtml(season.name) + '</p></div></div></article>').join('');
     const contributionRows = contributors.map((row) => '<tr><td>' + driverLink(row.name, 'record-driver-link') + '</td><td>' + row.starts + '</td><td>' + number.format(row.points) + '</td><td>' + average(row.averagePoints) + '</td><td>' + row.wins + '</td><td>' + row.podiums + '</td><td>' + row.poles + '</td><td>' + row.fastestLaps + '</td><td>' + row.lapsLed + '</td><td>' + average(row.avgFinish) + '</td><td>' + average(row.avgQualifying) + '</td></tr>').join('');
     const raceLogRows = raceRows.map((row) => '<tr><td>R' + row.round + '</td><td><button type="button" class="profile-jump-link" data-team-race-season-index="' + row.seasonIndex + '" data-team-race-round-index="' + row.roundIndex + '">' + escapeHtml(row.event) + '</button><small>' + escapeHtml(row.track) + '</small></td><td>' + average(row.avgFinish) + '</td><td>' + constructorsPoints(row.averagePoints) + '</td><td>' + row.entries.map((entry) => driverLink(entry.name, 'record-driver-link') + ' ' + position(entry.result.position)).join(' · ') + '</td><td>' + row.entries.map((entry) => driverLink(entry.name, 'record-driver-link') + ' ' + position(entry.result.qualifyingPosition)).join(' · ') + '</td><td>' + (row.lapsLed || '—') + '</td><td>' + (row.teamRank ? 'P' + row.teamRank : '—') + '</td></tr>').join('');
-    return '<section class="team-profile"><article class="team-profile-hero" style="--team-primary:' + teamVisual(team).primary + ';--team-secondary:' + teamVisual(team).secondary + '"><div class="team-profile-title">' + teamLogo(team) + '<div><p class="eyebrow">' + (data.definition.kind === 'hypothetical' ? 'Hypothetical constructors profile' : 'Official constructors profile') + '</p><h3>' + escapeHtml(team.name) + '</h3><p>P' + team.position + ' in constructors · ' + constructorsPoints(team.averagePoints) + ' average points · ' + team.drivers.length + ' drivers</p></div></div><div class="team-color-key"><span>Team colors</span><i></i><i></i></div></article><section class="team-roster-section"><div class="panel-title"><div><p class="eyebrow">Current roster</p><h3>Team roster</h3></div><p>Driver names open their complete Driver Profile.</p></div><div class="team-roster-grid">' + roster + '</div></section><section class="team-summary-section"><div class="panel-title"><div><p class="eyebrow">' + escapeHtml(season.name) + '</p><h3>Team season summary</h3></div><p>Constructors points are added from each round’s active-driver average.</p></div>' + teamMetricCards(team) + '</section><section class="profile-panel"><div class="panel-title"><div><p class="eyebrow">Every driver</p><h3>Driver contributions</h3></div><p>Click a heading to sort.</p></div><div class="mini-table-shell"><table class="profile-table team-contributions-table"><thead><tr>' + teamSortHeader('Driver', 'name', 'team-contributions') + teamSortHeader('Starts', 'starts', 'team-contributions') + teamSortHeader('Points', 'points', 'team-contributions') + teamSortHeader('Avg. points', 'averagePoints', 'team-contributions') + teamSortHeader('Wins', 'wins', 'team-contributions') + teamSortHeader('Podiums', 'podiums', 'team-contributions') + teamSortHeader('Poles', 'poles', 'team-contributions') + teamSortHeader('Fastest laps', 'fastestLaps', 'team-contributions') + teamSortHeader('Laps led', 'lapsLed', 'team-contributions') + teamSortHeader('Avg. finish', 'avgFinish', 'team-contributions') + teamSortHeader('Avg. qualifying', 'avgQualifying', 'team-contributions') + '</tr></thead><tbody>' + (contributionRows || '<tr><td colspan="11">No active driver contributions are recorded.</td></tr>') + '</tbody></table></div></section><section class="profile-panel"><div class="panel-title"><div><p class="eyebrow">Round by round</p><h3>Team race results</h3></div><p>Race names jump directly to Race Results. Click a heading to sort.</p></div><div class="mini-table-shell"><table class="profile-table team-race-log"><thead><tr>' + teamSortHeader('Round', 'round', 'team-race-log') + teamSortHeader('Track', 'track', 'team-race-log') + teamSortHeader('Avg. finish', 'avgFinish', 'team-race-log') + teamSortHeader('Avg. points', 'averagePoints', 'team-race-log') + '<th>Individual finishes</th><th>Individual qualifying</th>' + teamSortHeader('Laps led', 'lapsLed', 'team-race-log') + teamSortHeader('Team rank', 'teamRank', 'team-race-log') + '</tr></thead><tbody>' + (raceLogRows || '<tr><td colspan="8">No team race results are recorded.</td></tr>') + '</tbody></table></div></section><section class="profile-panel team-progression-panel"><div class="panel-title"><div><p class="eyebrow">Race-by-race points</p><h3>Constructors Championship Progression</h3></div><p>Lines show cumulative constructors points, not position.</p></div>' + renderTeamProgression(season, team.id) + '</section></section>';
+    return '<section class="team-profile"><article class="team-profile-hero" style="--team-primary:' + teamVisual(team).primary + ';--team-secondary:' + teamVisual(team).secondary + '"><div class="team-profile-title">' + teamLogo(team) + '<div><p class="eyebrow">' + (data.definition.kind === 'hypothetical' ? 'Hypothetical constructors profile' : 'Official constructors profile') + '</p><h3>' + escapeHtml(team.name) + '</h3><p>P' + team.position + ' in constructors · ' + constructorsPoints(team.averagePoints) + ' average points · ' + team.drivers.length + ' drivers</p></div></div><div class="team-color-key"><span>Team colors</span><i></i><i></i></div></article><section class="team-roster-section"><div class="panel-title"><div><p class="eyebrow">Current roster</p><h3>Team roster</h3></div><p>Driver names open their complete Driver Profile.</p></div><div class="team-roster-grid">' + roster + '</div></section><section class="team-summary-section"><div class="panel-title"><div><p class="eyebrow">' + escapeHtml(season.name) + '</p><h3>Team season summary</h3></div><p>Constructors points are added from each round’s active-driver average.</p></div>' + teamMetricCards(team) + '</section><section class="profile-panel"><div class="panel-title"><div><p class="eyebrow">Every driver</p><h3>Driver contributions</h3></div><p>Click a heading to sort.</p></div><div class="mini-table-shell"><table class="profile-table team-contributions-table"><thead><tr>' + teamSortHeader('Driver', 'name', 'team-contributions') + teamSortHeader('Starts', 'starts', 'team-contributions') + teamSortHeader('Points', 'points', 'team-contributions') + teamSortHeader('Avg. points', 'averagePoints', 'team-contributions') + teamSortHeader('Wins', 'wins', 'team-contributions') + teamSortHeader('Podiums', 'podiums', 'team-contributions') + teamSortHeader('Poles', 'poles', 'team-contributions') + teamSortHeader('Fastest laps', 'fastestLaps', 'team-contributions') + teamSortHeader('Laps led', 'lapsLed', 'team-contributions') + teamSortHeader('Avg. finish', 'avgFinish', 'team-contributions') + teamSortHeader('Avg. qualifying', 'avgQualifying', 'team-contributions') + '</tr></thead><tbody>' + (contributionRows || '<tr><td colspan="11">No active driver contributions are recorded.</td></tr>') + '</tbody></table></div></section><section class="profile-panel"><div class="panel-title"><div><p class="eyebrow">Round by round</p><h3>Team race results</h3></div><p>Race names jump directly to Race Results. Click a heading to sort.</p></div><div class="mini-table-shell"><table class="profile-table team-race-log"><thead><tr>' + teamSortHeader('Round', 'round', 'team-race-log') + teamSortHeader('Track', 'track', 'team-race-log') + teamSortHeader('Avg. finish', 'avgFinish', 'team-race-log') + teamSortHeader('Avg. points', 'averagePoints', 'team-race-log') + '<th>Individual finishes</th><th>Individual qualifying</th>' + teamSortHeader('Laps led', 'lapsLed', 'team-race-log') + teamSortHeader('Team rank', 'teamRank', 'team-race-log') + '</tr></thead><tbody>' + (raceLogRows || '<tr><td colspan="8">No team race results are recorded.</td></tr>') + '</tbody></table></div></section><section class="profile-panel team-progression-panel"><div class="panel-title"><div><p class="eyebrow">Round by round</p><h3>Constructors Championship Progression</h3></div><p>Switch between constructors position and running points after each completed race.</p></div>' + renderTeamProgression(season, team.id) + '</section></section>';
   }
   function teamH2HRaceData(teamA, teamB, scope) {
     const seasonsToUse = scope === 'career' ? teamSeasonOptions() : [seasons.find((season) => season.id === scope)].filter(Boolean); const results = [];
@@ -2426,7 +2694,7 @@
   function openTeam(teamId, seasonId = getSeason().id, scroll = true) {
     state.teamSeason = constructorsTeamsBySeason[seasonId] ? seasonId : teamSeasonOptions()[teamSeasonOptions().length - 1]?.id;
     state.selectedTeamId = teamId; state.teamsView = 'profile'; renderTeams();
-    if (scroll) document.querySelector('#teams')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (scroll) previewGo('teams');
   }
   function setupTeams() {
     Object.assign(state, { teamsView: 'profile', teamSeason: constructorsTeamsBySeason[getSeason().id] ? getSeason().id : '5', selectedTeamId: '', teamSorts: {}, teamProgressionMode: 'all', teamProgressionSelected: new Set(), teamH2HA: '', teamH2HB: '', teamH2HScope: '' });
@@ -2437,9 +2705,19 @@
       if (view) { state.teamsView = view.dataset.teamsView; renderTeams(); return; }
       if (select) { state.selectedTeamId = select.dataset.teamSelect; renderTeams(); return; }
       if (sort) { const scope = sort.dataset.teamSortScope; const key = sort.dataset.teamSortKey; const current = state.teamSorts[scope]; state.teamSorts[scope] = current?.key === key ? { key, direction: current.direction === 'asc' ? 'desc' : 'asc' } : { key, direction: teamTableDefaults[key] || 'asc' }; renderTeams(); return; }
+      const metric = event.target.closest('[data-team-progression-metric]');
+      if (metric) {
+        state.teamProgressionMetric = metric.dataset.teamProgressionMetric;
+        const panel = metric.closest('.team-progression-panel');
+        panel.querySelector('.team-progression-controls').remove();
+        panel.querySelector('.championship-progression-chart').remove();
+        panel.insertAdjacentHTML('beforeend', renderTeamProgression(teamSeason(), state.selectedTeamId));
+        panel.querySelector('[data-team-progression-metric][aria-pressed="true"]')?.focus({ preventScroll: true });
+        return;
+      }
       if (mode) { state.teamProgressionMode = mode.dataset.teamProgressionMode; if (state.teamProgressionMode === 'select' && !state.teamProgressionSelected.size && state.selectedTeamId) state.teamProgressionSelected.add(state.selectedTeamId); renderTeams(); return; }
       if (line) { state.teamProgressionMode = 'select'; const id = line.dataset.teamProgressionDriver; state.teamProgressionSelected.has(id) ? state.teamProgressionSelected.delete(id) : state.teamProgressionSelected.add(id); renderTeams(); return; }
-      if (race) { state.seasonIndex = Number(race.dataset.teamRaceSeasonIndex); state.roundIndex = Number(race.dataset.teamRaceRoundIndex); renderSeason(); document.querySelector('#results')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      if (race) { selectPreviewSeason(Number(race.dataset.teamRaceSeasonIndex)); state.roundIndex = Number(race.dataset.teamRaceRoundIndex); renderSeason(); previewGo('results'); }
     });
     elements.teamsContent?.addEventListener('change', (event) => { if (event.target.matches('[data-team-season]')) { state.teamSeason = event.target.value; state.teamH2HScope = event.target.value; renderTeams(); } if (event.target.matches('[data-team-h2h]')) { if (event.target.dataset.teamH2h === 'a') state.teamH2HA = event.target.value; else state.teamH2HB = event.target.value; renderTeams(); } if (event.target.matches('[data-team-h2h-scope]')) { state.teamH2HScope = event.target.value; renderTeams(); } });
   }
@@ -2588,13 +2866,7 @@
       if (profileState.raceSeason !== 'all' && !driver.seasons.some((item) => item.season.id === profileState.raceSeason)) profileState.raceSeason = latestSeason(driver);
       return driver;
     };
-    const syncUrl = (driver) => {
-      if (!driver || !window.history?.replaceState) return;
-      const url = new URL(window.location.href);
-      url.searchParams.set('driver', driver.profileId);
-      url.hash = 'driver-profile';
-      window.history.replaceState({}, '', url);
-    };
+    const syncUrl = (driver) => { if(driver) { previewShow('driver-profile'); previewSave('driver-profile'); } };
     const selectFromUrl = () => {
       const requested = new URLSearchParams(window.location.search).get('driver');
       return selectRecord(requested || profileState.driverId || state.selectedDriver, { resetView: false });
@@ -2602,7 +2874,7 @@
     const metric = (label, value, className = '') => '<div' + (className ? ' class="' + className + '"' : '') + '><strong>' + value + '</strong><span>' + label + '</span></div>';
     const sortHeader = (scope, label, key) => {
       const sort = profileState.sorts[scope]; const active = sort.key === key;
-      return '<th><button class="sort-button" type="button" data-driver-profile-sort-scope="' + scope + '" data-driver-profile-sort-key="' + key + '" aria-pressed="' + active + '">' + label + ' <span class="sort-icon" aria-hidden="true">' + (active ? (sort.direction === 'asc' ? '↑' : '↓') : '↕') + '</span></button></th>';
+      return '<th><button class="sort-button" type="button" data-driver-profile-sort-scope="' + scope + '" data-driver-profile-sort-key="' + key + '" aria-pressed="' + active + '">' + label + ' <span class="sort-icon" aria-hidden="true">' + (active ? (sort.direction === 'asc' ? '↑' : '↓') : '↕︎') + '</span></button></th>';
     };
     const tabs = () => '<div class="profile-data-tabs" role="tablist" aria-label="Driver profile views">' + [['overview', 'Overview'], ['tracks', 'Tracks'], ['team', 'Team'], ['charts', 'Charts']].map(([id, label]) => '<button type="button" role="tab" data-driver-profile-tab="' + id + '" aria-selected="' + (profileState.tab === id) + '">' + label + '</button>').join('') + '</div>';
     const safeStats = (entries) => getStats(Array.isArray(entries) ? entries : []);
@@ -2618,7 +2890,7 @@
     const trackRows = (driver) => {
       const grouped = new Map();
       driver.entries.filter((entry) => enhResultHasFinish(entry) || enhResultHasQualifying(entry)).forEach((entry) => {
-        const track = entry.race?.name || 'Unknown track';
+        const track = trackHistoryName(entry.race);
         if (!grouped.has(track)) grouped.set(track, []);
         grouped.get(track).push(entry);
       });
@@ -2656,7 +2928,7 @@
       const driver = selectRecord(value, { resetView: Boolean(found && found.profileId !== profileState.driverId) });
       renderSelector(); render();
       if (found && updateUrl) syncUrl(driver);
-      if (scroll) document.querySelector('#driver-profile')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (scroll) previewGo('driver-profile');
       return Boolean(found);
     };
     const onChange = (event) => {
@@ -2676,13 +2948,13 @@
       }
       const race = event.target.closest('[data-driver-profile-race-season-index]');
       if (race) {
-        state.seasonIndex = Number(race.dataset.driverProfileRaceSeasonIndex);
-        const archiveIndex = getArchiveRounds(getSeason()).findIndex((round) => round.index === Number(race.dataset.driverProfileRaceRoundIndex));
-        if (archiveIndex >= 0) { state.roundIndex = archiveIndex; renderSeason(); document.querySelector('#results')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+        selectPreviewSeason(Number(race.dataset.driverProfileRaceSeasonIndex));
+        const archiveIndex = getScheduleRounds(getSeason()).findIndex((round) => round.index === Number(race.dataset.driverProfileRaceRoundIndex));
+        if (archiveIndex >= 0) { state.roundIndex = archiveIndex; renderSeason(); previewGo('results'); }
         return;
       }
       const track = event.target.closest('[data-driver-profile-track]');
-      if (track) { state.selectedTrack = track.dataset.driverProfileTrack; renderTrackHistory(); document.querySelector('#track-history')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      if (track) openTrackDetails(track.dataset.driverProfileTrack);
     };
     elements.driverProfile.addEventListener('change', onChange);
     elements.driverProfile.addEventListener('click', onClick);
@@ -2713,5 +2985,125 @@
     predictionAmericanOdds,
     predictionSeasonId
   };
-  renderPointsSystem(); renderSeason(); driverProfileController.selectFromUrl(); renderProfileSelector(); renderDriverProfile(); renderRecords();
+  // Route the archive panels without changing Fantasy account state.
+  const previewGroups={
+    top:[['top','Home']],
+    standings:[['standings','Standings']],
+    results:[['results','Results'],['schedule','Schedule']],
+    'track-history':[['track-history','Track History']],
+    'driver-profile':[['driver-profile','Profiles'],['comparison','Compare']],
+    teams:[['teams','Teams']],
+    'power-rankings':[['power-rankings','Power Rankings'],['predictions','Predictions'],['car-stats','Car Stats']],
+    records:[['records','Records']],
+    'fantasy-league':[['fantasy-league','Fantasy']]
+  };
+  const previewPanels=new Map(Object.entries(previewGroups).flatMap(([group,views])=>views.map(([id])=>[id,group])));
+  const previewSubnav=document.getElementById('preview-subnav');
+  const previewNav=document.querySelector('.site-header nav');
+  const previewHome=document.getElementById('preview-home-cards');
+  let previewCurrent='top';
+  const escape=escapeHtml;
+  const previewLabel = (race)=> String(race?.name||'Track TBD');
+  function previewRenderHome(){
+    const season=getSeason();
+    const finished=getArchiveRounds(season).filter(({index})=>season.drivers.some(d=>+d.results[index]?.position>0));
+    const last=finished.at(-1);
+    const next=getScheduleRounds(season).find(({index})=>!finished.some(r=>r.index===index));
+    const drops=getStandingsUsePointDrops(season);
+    const homeSummaryLimit=5;
+    const leaders=calculateStandings(season,{applyChampionshipPointDrops:drops,applyChampionshipBonusPoints:true}).slice(0,homeSummaryLimit);
+    const card=(title,tag,body)=>'<article class="preview-card"><header><h2>'+title+'</h2><small>'+tag+'</small></header><div class="preview-card-body">'+body+'</div></article>';
+    const finishers=last?season.drivers.map(d=>({name:d.name,position:d.results[last.index]?.position})).filter(d=>d.position>=1&&d.position<=homeSummaryLimit).sort((a,b)=>a.position-b.position):[];
+    const results=last?card(season.id==='4'?'Season 4 finale':'Latest results',escape(previewLabel(last.race)),
+      '<ol>'+finishers.map(d=>'<li class="preview-card-row"><b>P'+d.position+'</b> '+escape(d.name)+'</li>').join('')+'</ol><a href="#results" data-preview-round="'+getScheduleRounds(season).findIndex(r=>r.index===last.index)+'">Full race results</a>'):'';
+    const championship=leaders.length?card(next?'Championship standings':'Final championship',drops?'With drops':'Full points',
+      '<ol>'+leaders.map(d=>'<li class="preview-card-row"><b>P'+d.championshipPosition+'</b> '+escape(d.name)+'<span class="score">'+number.format(d.points)+'</span></li>').join('')+'</ol><a href="#standings">Full standings</a>'):'';
+    const upcoming=next?card('Next race','Round '+(next.index+1),'<div class="preview-card-row">'+escape(previewLabel(next.race))+'</div><p>Time TBD</p><a href="#schedule">Full season schedule</a>'):'';
+    previewHome.innerHTML=upcoming+results+championship+(!last?card('Results','Not posted','<p>Race results and championship standings will appear once rounds are recorded.</p><a href="#results">Open Race Center</a>'):'');
+  }
+  function previewShow(id){
+    previewCurrent=id=previewPanels.has(id)?id:'top';
+    const group=previewPanels.get(id);
+    for(const [key] of previewPanels)document.getElementById(key).hidden=key!==id;
+    for(const el of document.querySelectorAll('#main-content>.snapshot,#main-content>.did-you-know-wrap'))el.hidden=true;
+    document.querySelector('#main-content>.scoring').hidden=id!=='standings';
+    document.querySelector('#main-content>.season-picker').hidden=group==='fantasy-league'||group==='track-history';
+    for(const el of previewNav.querySelectorAll('a')){
+      if(el.hash==='#'+group)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');
+    }
+    const views=previewGroups[group].filter(([key,,hidden])=>!hidden||key===id);
+    previewSubnav.hidden=views.length<2;
+    previewSubnav.innerHTML=views.map(([key,label])=>'<a href="#'+key+'"'+(key===id?' aria-current="page"':'')+'>'+label+'</a>').join('');
+  }
+  function previewSave(id, replace=false){
+    const url=new URL(location.href);
+    url.hash=id==='top'?'':id;
+    if (state.explicitSeason) url.searchParams.set('season',getSeason().id);
+    else url.searchParams.delete('season');
+    if (id==='results') url.searchParams.set('round',String(state.roundIndex+1)); else url.searchParams.delete('round');
+    if (id==='track-history' && state.trackDetailExplicit && state.selectedTrack) url.searchParams.set('track',state.selectedTrack); else url.searchParams.delete('track');
+    if (id==='driver-profile'){const selected=driverProfileController.current();if(selected)url.searchParams.set('driver',selected.profileId);}
+    else url.searchParams.delete('driver');
+    if (url.href!==location.href) history[replace?'replaceState':'pushState']({},'',url);
+  }
+  function previewGo(id,{focus=false}={}){
+    previewShow(id);previewSave(previewCurrent);
+    if(focus){const el=document.getElementById(previewCurrent);const heading=el.querySelector('h1,h2')||el;heading.tabIndex=-1;heading.focus({preventScroll:true});}
+    window.scrollTo(0,0);
+  }
+  // Fantasy retains its live backend and device identity; only cross-section links use this routing.
+  window.GTO_LEAGUE.openArchiveSection = (section, options = {}) => {
+    if (section === 'driver-profile') {
+      openDriver(options.driver);
+      return;
+    }
+    if (section === 'results') {
+      const seasonIndex = seasons.findIndex(({id}) => id === String(options.season));
+      if (seasonIndex < 0) return;
+      const roundIndex = getScheduleRounds(seasons[seasonIndex]).findIndex(({index}) => index === Number(options.roundIndex));
+      if (roundIndex < 0) return;
+      state.seasonIndex = seasonIndex;
+      state.explicitSeason = true;
+      state.roundIndex = roundIndex;
+      state.standingsMode = seasonHasPointDrops(getSeason()) ? 'drops' : 'full';
+      renderSeason();
+    }
+    if (previewPanels.has(section)) previewGo(section, {focus:true});
+  };
+  function previewRead(){
+    const url=new URL(location.href);
+    const id=url.hash.slice(1)||'top';
+    const found=seasons.findIndex(s=>s.id===url.searchParams.get('season'));
+    state.seasonIndex=found>=0?found:getDefaultSeasonIndex();
+    state.explicitSeason=found>=0;
+    const rounds=getScheduleRounds(getSeason());
+    const round=Number(url.searchParams.get('round')||1);
+    state.roundIndex=Number.isInteger(round)&&round>=1&&round<=rounds.length?round-1:0;
+    state.trackDetailExplicit=id==='track-history'&&url.searchParams.has('track');
+    if(state.trackDetailExplicit) state.selectedTrack=window.GTO_TRACK_STATS.trackName({name:url.searchParams.get('track')});
+    state.standingsMode=seasonHasPointDrops(getSeason())?'drops':'full';
+    previewShow(id);
+    renderSeason();
+    driverProfileController.selectFromUrl();renderProfileSelector();renderDriverProfile();
+    previewSave(previewCurrent,true);
+    window.scrollTo(0,0);
+  }
+  const originalPreviewRender=renderSeason;
+  renderSeason=function(){originalPreviewRender();previewRenderHome();};
+  trackArchive=window.GTO_TRACK_STATS.withOverall(trackArchive,getRacePowerRankings,getParticipationFactor);
+  renderTrackLeaderboards();
+  renderPointsSystem();previewRead();renderRecords();
+  window.addEventListener('popstate',previewRead);
+  window.addEventListener('hashchange',()=>{const id=location.hash.slice(1)||'top';if(previewPanels.has(id)&&id!==previewCurrent)previewRead();});
+  elements.tabs.addEventListener('click',event=>{if(event.target.closest('[data-season-index]'))previewSave(previewCurrent);});
+  elements.roundSelect.addEventListener('change',()=>{if(previewCurrent==='results')previewSave('results');});
+  document.addEventListener('click',event=>{
+    const a=event.target.closest('a[href^="#"]');
+    if(!a||event.defaultPrevented||event.metaKey||event.ctrlKey||event.altKey||event.shiftKey)return;
+    const id=a.hash.slice(1);
+    if(!previewPanels.has(id))return;
+    event.preventDefault();
+    if(a.hasAttribute('data-preview-round')){state.roundIndex=Number(a.dataset.previewRound);renderSeason();}
+    previewGo(id,{focus:true});
+  });
 })();

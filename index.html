@@ -3,8 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=1520, viewport-fit=cover" />
-    <meta name="description" content="GTO Racing League championship archive and race results." />
-    <meta name="theme-color" content="#070506" />
+    <meta name="description" content="Grand Touring Online League championship archive and race results." />
+    <meta name="theme-color" content="#f5f5f5" /><script src="appearance.js?v=gto-brand"></script>
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -12,63 +12,44 @@
     <meta property="og:image" content="https://gtostatistics.github.io/gto-racing-league/icon-512.png" />
     <meta name="twitter:card" content="summary" />
     <meta name="twitter:image" content="https://gtostatistics.github.io/gto-racing-league/icon-512.png" />
-    <title>GTO Racing League | Championship Archive</title>
+    <title>Grand Touring Online League | Championship Archive</title>
     <link rel="icon" href="favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
-    <link rel="manifest" href="site.webmanifest" />
-  <link rel="stylesheet" href="styles.css?v=teams-1" />
-  </head>
+
+  <link rel="manifest" href="site.webmanifest" />
+  <link rel="stylesheet" href="styles.css?v=gto-redesign-1" />
+  <link rel="stylesheet" href="preview.css?v=gto-redesign-1"></head>
   <body>
     <a class="skip-link" href="#main-content">Skip to content</a>
     <header class="site-header">
-      <a class="brand" href="#top" aria-label="GTO Racing League home">
-        <span class="brand-mark" aria-hidden="true">GTO</span>
-        <span class="brand-copy"><strong>Racing League</strong><small>Championship Archive</small></span>
-      </a>
-      <nav aria-label="Section navigation">
-        <a href="#standings">Standings</a>
-        <a href="#power-rankings">Power rankings</a>
-        <a href="#predictions">Predictions</a>
-        <a href="#fantasy-league">Fantasy League</a>
-        <a href="#sportsbook">Sportsbook</a>
-        <a href="#car-stats">Car stats</a>
-        <a href="#comparison">Compare</a>
-        <a href="#driver-profile">Drivers</a>
-        <a href="#teams">Teams</a>
-        <a href="#records">Records</a>
-        <a href="#results">Results</a>
-        <a href="#track-history">Tracks</a>
-        <a href="#schedule">Schedule</a>
-      </nav>
+      <div class="preview-masthead"><a class="brand" href="#top" aria-label="Grand Touring Online League home">
+        <span class="gto-logo-frame masthead-logo"><img src="gto-league-logo.png" alt="" width="945" height="2048"></span>
+        <span class="brand-copy"><strong>Grand Touring Online League</strong><small>Championship Archive</small></span>
+      </a><fieldset class="appearance-picker"><legend>Appearance</legend><label><input type="radio" name="appearance" value="system" checked><span>System</span></label><label><input type="radio" name="appearance" value="light"><span>Light</span></label><label><input type="radio" name="appearance" value="dark"><span>Dark</span></label></fieldset></div>
+      <nav aria-label="Section navigation"><a href="#top">Home</a><a href="#standings">Standings</a><a href="#results">Race Center</a><a href="#track-history">Track History</a><a href="#driver-profile">Drivers</a><a href="#teams">Teams</a><a href="#power-rankings">Analytics</a><a href="#records">Records</a><a href="#fantasy-league">Fantasy</a></nav>
     </header>
 
-    <main id="main-content">
-      <section id="top" class="hero" aria-labelledby="hero-title">
-        <div class="hero-grid" aria-hidden="true"></div>
-        <div class="hero-copy">
-          <p class="eyebrow">Official statbook</p>
-          <h1 id="hero-title">Every lap. Every point.<br /><em>One championship.</em></h1>
-          <p class="hero-intro">Explore the GTO Racing League’s season-by-season championship history, with race schedules, round results, and driver standings in one place.</p>
-          <a class="button button-primary" href="#standings">View championship table <span aria-hidden="true">↓</span></a>
-        </div>
-        <div class="hero-number" aria-label="Four seasons in the archive">
-          <span>04</span>
-          <small>seasons<br />archived</small>
-        </div>
-      </section>
-
-      <section class="season-picker section-wrap" aria-labelledby="season-title">
+<main id="main-content">
+            <section class="season-picker section-wrap" aria-labelledby="season-title">
         <div class="section-heading compact">
           <div>
-            <p class="eyebrow">Championship archive</p>
-            <h2 id="season-title">Select a season</h2>
+
+            <h2 id="season-title">Season</h2>
           </div>
           <p id="season-summary" class="section-note" aria-live="polite"></p>
         </div>
         <div id="season-tabs" class="season-tabs" role="tablist" aria-label="Choose season"></div>
       </section>
+<nav id="preview-subnav" class="section-wrap preview-subnav" aria-label="Section views" hidden></nav>
+<section id="top" class="section-wrap preview-home" aria-labelledby="hero-title">
+<div class="preview-hero"><div class="preview-hero-copy"><p class="eyebrow">Championship archive</p><h1 id="hero-title">Grand Touring<br>Online League</h1></div><div class="gto-logo-frame hero-logo"><img src="gto-league-logo.png" alt="GTO league logo" width="945" height="2048" fetchpriority="high"></div></div>
+<div id="preview-home-cards" class="preview-home-cards" aria-live="polite"></div>
+<div class="preview-explore"><h2>Explore the league</h2><div><a href="#driver-profile">Driver profiles</a><a href="#teams">Team profiles</a><a href="#track-history">Track history</a></div></div>
+</section>
+
+
 
       <section class="section-wrap snapshot" aria-label="Season snapshot">
         <div id="stat-cards" class="stat-cards"></div>
@@ -115,7 +96,7 @@
               <p class="eyebrow">Championship race</p>
               <h3 id="progression-title">Standings progression</h3>
             </div>
-            <p>Each line shows the championship position after every completed round. P1 is at the top.</p>
+            <p id="progression-description">Championship position after each completed race. P1 is at the top.</p>
           </div>
           <div id="progression-controls" class="progression-controls" aria-label="Standings graph controls"></div>
           <div id="progression-chart" class="progression-chart" aria-live="polite"></div>
@@ -153,17 +134,6 @@
           <p class="section-note">Build a weekly Tier 1, Tier 2, and Tier 3 lineup from the official GTO entry list, predictions, and results.</p>
         </div>
         <div id="fantasy-content" class="fantasy-content" aria-live="polite"></div>
-      </section>
-
-      <section id="sportsbook" class="section-wrap section-block sportsbook-section" aria-labelledby="sportsbook-title">
-        <div class="section-heading">
-          <div>
-            <p class="eyebrow">Pick the odds. Build the bankroll.</p>
-            <h2 id="sportsbook-title">GTO Sportsbook</h2>
-          </div>
-          <p class="section-note">Wager fictional GTO Credits on race and championship outcomes using the official GTO prediction model.</p>
-        </div>
-        <div id="sportsbook-content" class="sportsbook-content" aria-live="polite"></div>
       </section>
 
       <section id="car-stats" class="section-wrap section-block car-stats-section" aria-labelledby="car-stats-title">
@@ -231,7 +201,7 @@
             <button type="button" role="tab" class="record-type-tab" data-record-type="lead-percentage" aria-selected="false">Laps led %</button>
             <button type="button" role="tab" class="record-type-tab" data-record-type="conversion" aria-selected="false">Conversion rates</button>
           </div>
-          <div id="record-position-tabs" class="position-tabs" aria-label="Position filter"></div>
+          <div id="record-position-tabs" class="position-tabs" role="group" aria-label="Position filter"></div>
         </div>
         <div id="lead-period-tabs" class="lead-period-tabs" aria-label="Laps led period"></div>
         <div id="records-content" class="records-content" aria-live="polite"></div>
@@ -257,10 +227,19 @@
             <p class="eyebrow">Circuit archive</p>
             <h2 id="track-history-title">Track history</h2>
           </div>
-          <p class="section-note">Every result is connected to the selected circuit and updates automatically as new events are added.</p>
+          <p class="section-note">All seasons combined. Compare circuits and driver results, or open a track to see every archived visit.</p>
         </div>
-        <div id="track-history-controls" class="track-history-controls"></div>
-        <div id="track-history-content" class="track-history-content" aria-live="polite"></div>
+        <nav class="track-history-jumps segmented-controls" aria-label="Track History views">
+          <button type="button" data-track-jump="circuit-leaderboard-title">Circuit leaderboard</button>
+          <button type="button" data-track-jump="driver-track-leaderboard-title">Driver track leaderboard</button>
+          <button type="button" data-track-jump="track-detail-title">Track details</button>
+        </nav>
+        <div id="track-leaderboards" class="track-leaderboards"></div>
+        <section id="track-detail" aria-labelledby="track-detail-title">
+          <div class="panel-title"><div><p class="eyebrow">By circuit</p><h3 id="track-detail-title" tabindex="-1">Track details</h3></div></div>
+          <div id="track-history-controls" class="track-history-controls"></div>
+          <div id="track-history-content" class="track-history-content" aria-live="polite"></div>
+        </section>
       </section>
 
       <section id="schedule" class="section-wrap section-block" aria-labelledby="schedule-title">
@@ -286,13 +265,14 @@
     <button id="back-to-top" class="back-to-top" type="button" aria-label="Back to top">↑<span>Top</span></button>
 
     <footer class="site-footer">
-      <p><strong>GTO Racing League</strong> · Championship Archive</p>
+      <p><strong>Grand Touring Online League</strong> · Championship Archive</p>
       <p>Season statistics from the supplied score sheets.</p>
     </footer>
 
-<script src="data.js?v=season4-miyabi-finishes-3"></script>
-  <script src="app.js?v=driver-profile-rebuild-1"></script>
-<script src="fantasy.js?v=4"></script>
-  <script src="sportsbook.js?v=7"></script>
+<script src="data.js?v=season1-matt-results-1"></script>
+  <script src="track-leaderboards.js?v=3"></script>
+  <script src="app.js?v=gto-redesign-1"></script>
+  <script src="table-fit.js?v=championship-progression"></script>
+  <script src="fantasy.js?v=gto-redesign-1"></script>
   </body>
 </html>
