@@ -73,12 +73,13 @@
   }
 
   const championshipPointDrops = { '3': 2, '4': 3 };
+  const championshipInvertBonus = 4;
   const championshipInvertRounds = { '4': new Set([8, 9, 10, 11, 12]) };
   function seasonHasPointDrops(season) { return Boolean(championshipPointDrops[season.id]); }
   function getChampionshipBonus(entry, season) {
     const fastestLapPoints = entry.fastestLap ? 1 : 0;
     const polePoints = entry.pole ? 1 : 0;
-    const invertPoints = entry.pole && championshipInvertRounds[season.id]?.has(entry.roundIndex) ? 5 : 0;
+    const invertPoints = entry.pole && championshipInvertRounds[season.id]?.has(entry.roundIndex) ? championshipInvertBonus : 0;
     return { fastestLapPoints, polePoints, invertPoints, totalBonusPoints: fastestLapPoints + polePoints + invertPoints };
   }
   function getDroppedChampionshipIndexes(entries, dropCount) {
@@ -191,7 +192,7 @@
       '<button type="button" data-standings-mode="full" aria-pressed="' + (!applyingDrops) + '">Full standings</button>' +
       '<button type="button" data-standings-mode="drops" aria-pressed="' + applyingDrops + '">Standings with points drops</button>' +
       '</div><p class="standings-view-note">' + escapeHtml(season.name) + ' uses ' + drops + ' point drop' + (drops === 1 ? '' : 's') + ': each driver\'s ' + (drops === 1 ? 'lowest-scoring round is' : drops + ' lowest-scoring rounds are') + ' excluded from championship points. A missed race counts as a lowest-scoring round. The dropped round\'s finish, pole, fastest lap, and laps-led statistics still remain in the archive.</p>' +
-      '<p class="standings-bonus-note">Championship bonus points: +1 for fastest lap, +1 for pole position, and +5 invert points when the pole winner elects to invert the field. Invert points began in Season 4 and apply only when that option is chosen.</p>';
+      '<p class="standings-bonus-note">Championship bonus points: +1 for fastest lap, +1 for pole position, and +4 more when the pole winner elects to invert the field (+5 total for pole and inversion). Invert points began in Season 4 and apply only when that option is chosen.</p>';
   }
   function renderOverview(standings) {
     const sourceSeason = getSeason(); const season = { ...sourceSeason, races: getScheduleRounds(sourceSeason).map(({ race }) => race) }; const leader = standings[0];
@@ -431,7 +432,7 @@
     const bonusPoints = [
       ['Pole position', '+1', 'One point for earning pole.'],
       ['Fastest lap', '+1', 'One point for setting fastest lap.'],
-      ['Invert field', '+5', 'Season 4 onward: awarded when the pole winner elects to invert the field.']
+      ['Invert field', '+' + championshipInvertBonus, 'Season 4 onward: added to the pole point, for +5 total.']
     ].map(([label, points, description]) => `<div class="point-cell point-cell-bonus"><span>${label}</span><strong>${points}</strong><small>${description}</small></div>`).join('');
     elements.pointsSystem.innerHTML = finishPoints + bonusPoints;
   }
