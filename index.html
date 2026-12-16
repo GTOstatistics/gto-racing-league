@@ -20,7 +20,17 @@
 
   <link rel="manifest" href="site.webmanifest" />
   <link rel="stylesheet" href="styles.css?v=gto-redesign-1" />
-  <link rel="stylesheet" href="preview.css?v=gto-redesign-1"></head>
+  <link rel="stylesheet" href="preview.css?v=gto-redesign-1">
+  <style id="gto-ios-installed-safe-area">
+    /* Home Screen installs can keep the old translucent status bar until relaunched.
+       Use a viewport-relative floor because the 1520px canvas is scaled down on phones. */
+    @supports (-webkit-touch-callout: none) {
+      @media (display-mode: standalone) and (orientation: portrait) and (pointer: coarse) {
+        .site-header { padding-top: max(env(safe-area-inset-top, 0px), 16.5vw); }
+      }
+    }
+  </style>
+  </head>
   <body>
     <a class="skip-link" href="#main-content">Skip to content</a>
     <header class="site-header">
