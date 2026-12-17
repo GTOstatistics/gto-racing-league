@@ -450,7 +450,7 @@
   }
   function renderPointsSystem() {
     const season = getSeason(); const scoring = season.scoring;
-    document.querySelector('#scoring-title').textContent = season.name + ' points system';
+    document.querySelector('#scoring-season-label').textContent = season.name + ' points system';
     document.querySelector('#scoring-description').textContent = scoring
       ? 'P1 earns 15 base points down to 1 for P15, regardless of field size. The table includes the +10, +5, and +3 podium bonuses. Pole, fastest lap, most laps led, and inversion are added separately.'
       : 'Championship points are awarded to the top 15 finishers. Pole position and fastest lap each earn one bonus point.' + (Number(season.id) >= 4 ? ' The pole winner earns four more points for inverting the field, for five total including pole.' : '');
@@ -463,6 +463,29 @@
     ].map(([label, points, description]) => `<div class="point-cell point-cell-bonus"><span>${label}</span><strong>${points}</strong><small>${description}</small></div>`).join('');
     elements.pointsSystem.innerHTML = finishPoints + bonusPoints;
   }
+  function renderBonusBreakdown(season = getSeason(), targetId = 'bonus-breakdown') {
+    const target = document.getElementById(targetId);
+    target.hidden = !season.scoring;
+    if (target.hidden) return;
+    const { pole, fastestLap, mostLapsLed, invert, baseMax } = season.scoring;
+    const poleInvert = pole + invert;
+    const columns = [
+      ['Finish only', 0], ['Either pole or fastest lap', pole], ['Both pole and fastest lap', pole + fastestLap],
+      ['Most laps led only', mostLapsLed], ['Most laps led + either', mostLapsLed + pole], ['Most laps led + both', mostLapsLed + pole + fastestLap]
+    ];
+    const inversion = [
+      ['Pole + invert', poleInvert], ['Add fastest lap', poleInvert + fastestLap],
+      ['Add most laps led', poleInvert + mostLapsLed], ['Add both', poleInvert + fastestLap + mostLapsLed]
+    ];
+    const table = (title, cols) => '<div><h4>' + title + '</h4><div class="gto-bonus-fit"><table aria-label="' + title + '"><thead><tr><th scope="col">Finish</th>' +
+      cols.map(([label, points]) => '<th scope="col">' + label + '<small>' + (points ? '+' + points : 'No extra bonus') + '</small></th>').join('') +
+      '</tr></thead><tbody>' + Array.from({ length: baseMax }, (_, i) => {
+        const place = i + 1;
+        return '<tr><th scope="row">P' + place + '</th>' + cols.map(([, bonus]) => '<td>' + (finishingPoints(season, place) + bonus) + '</td>').join('') + '</tr>';
+      }).join('') + '</tbody></table></div></div>';
+    target.querySelector('.gto-bonus-tables').innerHTML = table('Without inversion', columns) + table('With pole and inversion', inversion);
+  }
+
   function renderSeason() { const standings = calculateStandings(getSeason()); renderTabs(); renderOverview(standings); renderCarClassStats(); renderStandings(standings); renderSchedule(); renderRoundPicker(); renderRoundResults(); }
   function legacyOpenDriverV1(name, scroll = true) { if (!getCareerDriver(name)) return; state.selectedDriver = name; renderProfileSelector(); renderDriverProfile(); if (scroll) previewGo('driver-profile'); }
 
@@ -3121,9 +3144,10 @@
     window.scrollTo(0,0);
   }
   const originalPreviewRender=renderSeason;
-  renderSeason=function(){originalPreviewRender();renderPointsSystem();previewRenderHome();};
+  renderSeason=function(){originalPreviewRender();renderPointsSystem();renderBonusBreakdown();previewRenderHome();};
   trackArchive=window.GTO_TRACK_STATS.withOverall(trackArchive,getRacePowerRankings,getParticipationFactor);
   renderTrackLeaderboards();
+  renderBonusBreakdown(seasons.find(s => s.id === '5'), 'home-bonus-breakdown');
   previewRead();renderRecords();
   window.addEventListener('popstate',previewRead);
   window.addEventListener('hashchange',()=>{const id=location.hash.slice(1)||'top';if(previewPanels.has(id)&&id!==previewCurrent)previewRead();});

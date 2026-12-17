@@ -211,3 +211,60 @@ a:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid #ffc
 .fantasy-driver-choice.is-selected,.fantasy-admin-summary,.fantasy-recovery-card code{background:var(--surface-tint)}
 .fantasy-rules li,.fantasy-form-panel label,.fantasy-admin-grid label,.fantasy-admin-summary p{color:var(--muted)}
 .fantasy-form-panel input,.fantasy-admin-grid input,.fantasy-admin-grid select{background:var(--card);color:var(--ink)}
+
+/* Home: what’s new this season */
+.gto-updates{margin:clamp(28px,4vw,56px) 0;color:var(--ink)}
+.gto-updates-header{margin-bottom:16px;display:flex;align-items:baseline;gap:12px 24px;flex-wrap:wrap}
+.gto-updates-header h2{margin:0;font-size:clamp(1.65rem,3vw,2.6rem);line-height:1.05;letter-spacing:-.035em}
+.gto-updates-header p{margin:0;color:var(--muted);font-size:1rem}
+.gto-update{margin:0 0 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface,#fff)}
+.gto-update-body{padding:20px;line-height:1.55;font-size:1rem}
+.gto-update-body p{margin:0 0 12px}
+.gto-update-body p:last-child{margin-bottom:0}
+.gto-update-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:18px 28px}
+.gto-update-grid>div{min-width:0}
+.gto-update-grid h3{margin:0 0 7px;font-size:1.13rem}
+.gto-update-scale-label{font-weight:750}
+.gto-update-scale{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,4.8rem),1fr));gap:8px;margin:0 0 12px;padding:0;list-style:none}
+.gto-update-scale li{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;padding:6px 10px;border:1px solid var(--line);border-radius:6px}
+.gto-update-scale strong{font-size:1.25rem}
+.gto-update-podium-place strong{color:var(--accent)}
+.gto-update-calendar{margin:0;padding-inline-start:1.6rem;columns:2 225px;column-gap:26px}
+.gto-update-calendar li{break-inside:avoid;margin:0 0 3px}
+.gto-update-calendar li::marker{color:var(--accent);font-weight:800}
+:root[data-theme="dark"] .gto-update{background:var(--surface,#181818)}
+
+/* Match the neutral Standings panels in both themes. */
+#main-content > .scoring { background:var(--card); color:var(--ink); border:1px solid var(--line); border-radius:8px; }
+.scoring .points-system,.scoring .point-cell { border-color:var(--line); }
+.scoring .point-cell { background:var(--card); color:var(--ink); }
+.scoring .point-cell-bonus,.gto-bonus-fit thead th,.gto-bonus-fit tbody th { background:var(--surface-soft); }
+.gto-bonus-breakdown .gto-bonus-fit thead small { color:var(--muted); }
+
+/* Season 5 bonus scenarios */
+.gto-bonus-breakdown{grid-column:1/-1;min-width:0;width:100%;margin-top:0;color:var(--ink)}
+.gto-bonus-breakdown h3{font-size:clamp(1.4rem,2.8vw,2rem);margin:0 0 7px}
+.gto-bonus-breakdown p{margin:0 0 15px;color:var(--muted);font-size:1rem;line-height:1.5}
+.gto-bonus-tables{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;width:100%}
+.gto-bonus-tables h4{margin:0 0 8px;font-size:1.1rem}
+.gto-bonus-fit{border:1px solid var(--line);border-radius:8px;min-width:0;max-width:100%}
+.gto-bonus-fit table{width:100%;min-width:0;table-layout:fixed;border-spacing:0;border-collapse:separate;text-align:center;font-variant-numeric:tabular-nums}
+.gto-bonus-fit th,.gto-bonus-fit td{padding:7px clamp(2px,0.7vw,10px);border-bottom:1px solid var(--line);font-size:1rem;white-space:normal;overflow-wrap:anywhere}
+.gto-bonus-fit thead th{font-size:.9rem;line-height:1.24}
+.gto-bonus-fit thead small{display:block;margin-top:4px;color:var(--accent);font-size:.86rem}
+.gto-bonus-fit th:first-child{width:12%;background:var(--surface-soft);color:var(--ink);border-right:1px solid var(--line)}
+.gto-bonus-fit tbody :is(th,td){font-size:clamp(1.125rem,2vw,1.5rem)}
+.gto-bonus-fit tbody tr:last-child>*{border-bottom:0}
+
+#home-bonus-breakdown{margin-top:clamp(24px,4vw,42px);padding-top:20px;border-top:1px solid var(--line)}
+
+/* Home: league links */
+.gto-social{margin-top:clamp(28px,4vw,54px);padding-top:20px;border-top:1px solid var(--line);color:var(--ink)}
+.gto-social h2{margin:0 0 14px;font-size:clamp(1.55rem,2.7vw,2rem);line-height:1.15}
+.gto-social-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));gap:12px}
+.gto-social-card{display:grid;gap:4px;min-width:0;padding:15px 18px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);text-decoration:none}
+.gto-social-card strong{font-size:1.18rem}
+.gto-social-card span,.gto-social-card small{color:var(--muted);font-size:1rem;overflow-wrap:anywhere}
+.gto-social-card:hover,.gto-social-card:focus-visible{background:var(--surface-soft)}
+.gto-social-card:hover strong,.gto-social-card:focus-visible strong{text-decoration:underline}
+.gto-social-card:focus-visible{outline:2px solid var(--accent);outline-offset:3px}

@@ -27,7 +27,7 @@
 
   <link rel="manifest" href="site.webmanifest?v=gto-logo-2026" />
   <link rel="stylesheet" href="styles.css?v=gto-redesign-1" />
-  <link rel="stylesheet" href="preview.css?v=gto-redesign-1">
+  <link rel="stylesheet" href="preview.css?v=gto-season5-home-guide">
   <script id="gto-ios-home-screen-detection">
     (() => {
       // Safari's installed-app flag also handles launches that don't expose the CSS display mode.
@@ -71,7 +71,40 @@
 <section id="top" class="section-wrap preview-home" aria-labelledby="hero-title">
 <div class="preview-hero"><div class="preview-hero-copy"><p class="eyebrow">Championship archive</p><h1 id="hero-title">Grand Touring<br>Online League</h1></div><div class="gto-logo-frame hero-logo"><img src="gto-league-logo.png" alt="GTO league logo" width="945" height="2048" fetchpriority="high"></div></div>
 <div id="preview-home-cards" class="preview-home-cards" aria-live="polite"></div>
+<section class="gto-updates" aria-labelledby="gto-updates-title">
+  <header class="gto-updates-header"><h2 id="gto-updates-title">What’s new this season?</h2><p>Season 5</p></header>
+  <div class="gto-update gto-update-body">
+      <div class="gto-update-grid">
+        <div><h3>How race points work</h3><p>P1 starts at 15 base points and P15 at 1, regardless of field size. Add +10 for first, +5 for second and +3 for third.</p>
+          <p class="gto-update-scale-label">Points by finish, including podium bonuses</p>
+          <ul class="gto-update-scale" aria-label="Points for all 15 finishing positions"><li class="gto-update-podium-place"><span>P1</span><strong>25</strong></li><li class="gto-update-podium-place"><span>P2</span><strong>19</strong></li><li class="gto-update-podium-place"><span>P3</span><strong>16</strong></li><li><span>P4</span><strong>12</strong></li><li><span>P5</span><strong>11</strong></li><li><span>P6</span><strong>10</strong></li><li><span>P7</span><strong>9</strong></li><li><span>P8</span><strong>8</strong></li><li><span>P9</span><strong>7</strong></li><li><span>P10</span><strong>6</strong></li><li><span>P11</span><strong>5</strong></li><li><span>P12</span><strong>4</strong></li><li><span>P13</span><strong>3</strong></li><li><span>P14</span><strong>2</strong></li><li><span>P15</span><strong>1</strong></li></ul>
+          <p>These totals don’t include the race bonuses below. Pole and fastest lap are +1 each; most laps led is +3. Inverting gives the pole winner +4 more, for +5 total with pole.</p>
+        </div>
+        <div><h3>The 15-round schedule</h3><ol class="gto-update-calendar"><li>Daytona 50.0</li><li>Barcelona Rallycross</li><li>Super Formula at Barcelona (GTO layout)</li><li>Gr.3 at Mount Panorama</li><li>Roadsinks at Autumn Ring (smaller layout TBD)</li><li>Karts at Miyabi</li><li>Hour of Le Mans (Gr.1)</li><li>Gr.4 at SUGO</li><li>Porsche Cup at Daytona Road Course</li><li>F3500 at Suzuka</li><li>Radicals at Blue Moon Bay Infield A</li><li>Spec E46 at Sardegna Road Track C</li><li>Red Bull Junior at Kyoto Yamagiwa Reverse</li><li>GT1s at Monza</li><li>Blue Moon Championship</li></ol></div>
+      </div>
+        <section id="home-bonus-breakdown" class="gto-bonus-breakdown" aria-labelledby="home-bonus-breakdown-title" hidden>
+          <h3 id="home-bonus-breakdown-title">Possible points by finish</h3>
+          <p>These are total race points, including podium bonuses. Pole and/or fastest lap adds +1 for either one, or +2 for both. Inversion requires pole; the inversion columns already include the pole point.</p>
+          <div class="gto-bonus-tables"></div>
+        </section>
+    </div>
+</section>
 <div class="preview-explore"><h2>Explore the league</h2><div><a href="#driver-profile">Driver profiles</a><a href="#teams">Team profiles</a><a href="#track-history">Track history</a></div></div>
+<section class="gto-social" aria-labelledby="gto-social-title">
+  <h2 id="gto-social-title">Connect with GTO</h2>
+  <div class="gto-social-links">
+    <a class="gto-social-card" href="https://www.instagram.com/grand_touring_online_league/">
+      <strong>Message us on Instagram</strong>
+      <span>Questions about the league? Send us a DM.</span>
+      <small>@grand_touring_online_league</small>
+    </a>
+    <a class="gto-social-card" href="https://youtube.com/@grandtouringonlineleague">
+      <strong>Watch on YouTube</strong>
+      <span>Find league videos on the GTO channel.</span>
+      <small>@grandtouringonlineleague</small>
+    </a>
+  </div>
+</section>
 </section>
 
 
@@ -280,11 +313,16 @@
 
       <section class="section-wrap scoring" aria-labelledby="scoring-title">
         <div class="scoring-intro">
-          <p class="eyebrow">Points system</p>
+          <p id="scoring-season-label" class="eyebrow">Points system</p>
           <h2 id="scoring-title">Finish strong</h2>
           <p id="scoring-description">Championship points are awarded to the top 15 finishers. Pole position and fastest lap each earn one bonus point. Invert points began in Season 4: when the pole winner elects to invert the field, they earn four additional points, for five total including pole.</p>
         </div>
         <div id="points-system" class="points-system" aria-label="Points scoring table"></div>
+        <section id="bonus-breakdown" class="gto-bonus-breakdown" aria-labelledby="bonus-breakdown-title" hidden>
+          <h3 id="bonus-breakdown-title">Possible points by finish</h3>
+          <p>These are total race points, including podium bonuses. Pole and/or fastest lap adds +1 for either one, or +2 for both. Inversion requires pole; the inversion columns already include the pole point.</p>
+          <div class="gto-bonus-tables"></div>
+        </section>
       </section>
   </main>
     <button id="back-to-top" class="back-to-top" type="button" aria-label="Back to top">↑<span>Top</span></button>
@@ -296,7 +334,7 @@
 
 <script src="data.js?v=gto-season-5-calendar"></script>
   <script src="track-leaderboards.js?v=3"></script>
-  <script src="app.js?v=gto-season-5-scoring"></script>
+  <script src="app.js?v=gto-season5-home-guide"></script>
   <script src="table-fit.js?v=championship-progression"></script>
   <script src="fantasy.js?v=gto-season-5-calendar"></script>
   </body>
