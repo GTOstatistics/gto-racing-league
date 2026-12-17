@@ -14,26 +14,28 @@ window.GTO_DATA.seasons.push({
   id: '5',
   name: 'Season 5',
   scheduleOnly: true,
+  scoring: { baseMax: 15, podium: { 1: 10, 2: 5, 3: 3 }, pole: 1, fastestLap: 1, mostLapsLed: 3, invert: 4 },
   predictionDrivers: [
     'Austin', 'Bard Wurton', 'Braxton Marshall', 'Colin Mckevitt', 'Cross Alberti', 'Dante Quarato',
     'David Pinkston', 'Gavyn Morrison', 'Ike Klockman', 'Jack Mckevitt', 'Javin Tucker', 'Landon Beech',
     'Nick Collier', 'Peter Braxton', 'Rashad Metze', 'Trevor Levine', 'YattMan', 'Zay Smitty'
   ],
   races: [
-    { name: 'Daytona 50.0 (Drafting)', label: 'Race 1' },
-    { name: 'Barcelona Rallycross (Dirt)', label: 'Race 2' },
-    { name: 'Barcelona (Formula)', label: 'Race 3' },
-    { name: 'Mount Panorama (Gr.3)', label: 'Race 4' },
-    { name: 'Road Atlanta (E36 BMW M3)', label: 'Spec 3 at Road Atlanta' },
-    { name: 'Hour at LeMans (Gr.1)', label: 'The Hour of LeMans' },
-    { name: 'Miyabi (Karts)', label: 'Race 7' },
-    { name: 'Dragon Trail Gardens (Civics)', label: 'RCR Civics at Dragon Trail Gardens' },
-    { name: 'Fuji (Gr.4)', label: 'Race 9' },
-    { name: 'Red Bull Ring (Gr.2)', label: 'Gr.2 at Red Bull Ring' },
-    { name: 'Blue Moon Infield A (Radicals)', label: 'Radicals at Blue Moon Infield A' },
-    { name: 'Suzuka (Formula)', label: 'F3500s at Suzuka' },
-    { name: 'Daytona Road Course (Roadsinks)', label: 'Race 13' },
-    { name: 'Blue Moon (Drafting)', label: 'Race 14' }
+    { name: "Daytona 50.0 (Drafting)", label: 'Race 1' },
+    { name: "Barcelona Rallycross (Dirt)", label: 'Race 2' },
+    { name: "Barcelona – GTO Layout (Super Formula)", historyTrack: "Barcelona", label: 'Race 3' },
+    { name: "Mount Panorama (Gr.3)", label: 'Race 4' },
+    { name: "Autumn Ring – Smaller Layout TBD (Roadsinks)", label: 'Race 5' },
+    { name: "Miyabi (Karts)", label: 'Race 6' },
+    { name: "Hour at Le Mans (Gr.1)", label: 'Race 7' },
+    { name: "SUGO (Gr.4)", label: 'Race 8' },
+    { name: "Daytona Road Course (Porsche Cup)", label: 'Race 9' },
+    { name: "Suzuka (F3500)", label: 'Race 10' },
+    { name: "Blue Moon Infield A (Radicals)", label: 'Race 11' },
+    { name: "Sardegna Road Track C (Spec E46)", label: 'Race 12' },
+    { name: "Kyoto Yamagiwa Reverse (Red Bull Junior)", label: 'Race 13' },
+    { name: "Monza (GT1s)", label: 'Race 14' },
+    { name: "Blue Moon Championship (Drafting)", historyTrack: "Blue Moon", label: 'Race 15' }
   ],
   drivers: []
 });

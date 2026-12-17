@@ -33,7 +33,8 @@
   const carClassNames = { 'gr.1': 'Gr.1', 'gr.2': 'Gr.2', 'gr.3': 'Gr.3', 'gr.4': 'Gr.4', dirt: 'Dirt', karts: 'Karts', formula: 'Formula', drafting: 'Drafting' };
   function getCarClass(race) {
     const match = (race.name || '').match(/\(([^)]+)\)/);
-    const label = match ? match[1].trim().toLowerCase().replace(/\s+/g, '') : '';
+    const raw = match ? match[1].trim().toLowerCase().replace(/\s+/g, '') : '';
+    const label = ['superformula', 'f3500'].includes(raw) ? 'formula' : raw;
     return carClassNames[label] || 'One-off';
   }
   function getRoundLaps(race) {
@@ -76,11 +77,30 @@
   const championshipInvertBonus = 4;
   const championshipInvertRounds = { '4': new Set([8, 9, 10, 11, 12]) };
   function seasonHasPointDrops(season) { return Boolean(championshipPointDrops[season.id]); }
+  function finishingPoints(season, position) {
+    const place = Number(position);
+    if (!Number.isInteger(place) || place < 1 || place > (season.scoring?.baseMax || 15)) return 0;
+    return season.scoring ? season.scoring.baseMax + 1 - place + (season.scoring.podium[place] || 0) : (pointsSystem[place] || 0);
+  }
+  function hasInversion(entry, season) {
+    return Boolean(entry.pole && (championshipInvertRounds[season.id]?.has(entry.roundIndex) ||
+      (season.scoring && (entry.invertedField === true || season.races[entry.roundIndex]?.invertedField === true))));
+  }
+  const mostLapsLedBySeason = new WeakMap();
+  function mostLapsLed(season, index) {
+    if (!mostLapsLedBySeason.has(season)) mostLapsLedBySeason.set(season, new Map());
+    const rounds = mostLapsLedBySeason.get(season);
+    if (!rounds.has(index)) rounds.set(index, season.drivers.reduce((max, driver) => Math.max(max, Number(driver.results[index]?.lapsLed) || 0), 0));
+    return rounds.get(index);
+  }
+  function raceFinishPoints(entry, season) { return season.scoring ? finishingPoints(season, entry.position) : (entry.points || 0); }
+  function raceChampionshipPoints(entry, season) { return raceFinishPoints(entry, season) + getChampionshipBonus(entry, season).totalBonusPoints; }
   function getChampionshipBonus(entry, season) {
-    const fastestLapPoints = entry.fastestLap ? 1 : 0;
-    const polePoints = entry.pole ? 1 : 0;
-    const invertPoints = entry.pole && championshipInvertRounds[season.id]?.has(entry.roundIndex) ? championshipInvertBonus : 0;
-    return { fastestLapPoints, polePoints, invertPoints, totalBonusPoints: fastestLapPoints + polePoints + invertPoints };
+    const fastestLapPoints = entry.fastestLap ? (season.scoring?.fastestLap ?? 1) : 0;
+    const polePoints = entry.pole ? (season.scoring?.pole ?? 1) : 0;
+    const invertPoints = hasInversion(entry, season) ? (season.scoring?.invert ?? championshipInvertBonus) : 0;
+    const lapsLedPoints = season.scoring && Number(entry.lapsLed) > 0 && Number(entry.lapsLed) === mostLapsLed(season, entry.roundIndex) ? season.scoring.mostLapsLed : 0;
+    return { fastestLapPoints, polePoints, invertPoints, totalBonusPoints: fastestLapPoints + polePoints + invertPoints + lapsLedPoints };
   }
   function getDroppedChampionshipIndexes(entries, dropCount) {
     if (!dropCount) return new Set();
@@ -96,7 +116,8 @@
       const entries = rounds.map(({ race, index }) => {
         const result = { ...driver.results[index], race, roundIndex: index };
         const bonuses = applyChampionshipBonusPoints ? getChampionshipBonus(result, season) : { fastestLapPoints: 0, polePoints: 0, invertPoints: 0, totalBonusPoints: 0 };
-        return { ...result, ...bonuses, championshipPoints: (result.points || 0) + bonuses.totalBonusPoints };
+        const points = raceFinishPoints(result, season);
+        return { ...result, ...(season.scoring ? { points } : {}), ...bonuses, championshipPoints: points + bonuses.totalBonusPoints };
       });
       const stats = getStats(entries);
       const droppedRoundIds = applyChampionshipPointDrops
@@ -428,11 +449,17 @@
     elements.records.innerHTML = `<div class="records-header"><div><p class="eyebrow">Race control</p><h3>Laps led percentage</h3></div><p>${escapeHtml(period)} - ${rounds} round${rounds === 1 ? '' : 's'} with a stated lap count - ${number.format(totalLaps)} eligible laps.</p></div><div class="table-shell records-table-shell"><table class="records-table lead-percentage-table"><thead><tr><th>Order</th>${leadSortHeader('Driver', 'name')}${leadSortHeader('Laps led', 'lapsLed')}${leadSortHeader('All race laps', 'totalLaps')}${leadSortHeader('% of all laps', 'percentage')}${leadSortHeader('Laps in starts', 'startedRaceLaps')}${leadSortHeader('% of started laps', 'startedRacePercentage')}${leadSortHeader('Starts', 'starts')}</tr></thead><tbody>${sorted.map((driver, index) => `<tr><td class="standing-rank ${index < 3 ? 'top-three' : ''}">${String(index + 1).padStart(2, '0')}</td><td>${driverLink(driver.name, 'record-driver-link')}</td><td>${driver.lapsLed}</td><td>${number.format(totalLaps)}</td><td class="record-total">${driver.percentage.toFixed(1)}%</td><td>${number.format(driver.startedRaceLaps)}</td><td class="lap-led-percent">${driver.startedRacePercentage.toFixed(1)}%</td><td>${driver.starts}</td></tr>`).join('') || '<tr><td colspan="8">No rounds with stated lap counts and classified results are available.</td></tr>'}</tbody></table></div><p class="lead-percentage-note">Click a heading to sort. % of all laps uses the total scheduled laps in completed rounds. % of started laps and Laps in starts use only rounds where that driver recorded a classified start.</p>`;
   }
   function renderPointsSystem() {
-    const finishPoints = Object.entries(pointsSystem).sort(([a], [b]) => Number(a) - Number(b)).map(([place, pointsValue]) => `<div class="point-cell"><span>P${place}</span><strong>${pointsValue}</strong></div>`).join('');
+    const season = getSeason(); const scoring = season.scoring;
+    document.querySelector('#scoring-title').textContent = season.name + ' points system';
+    document.querySelector('#scoring-description').textContent = scoring
+      ? 'P1 earns 15 base points down to 1 for P15, regardless of field size. The table includes the +10, +5, and +3 podium bonuses. Pole, fastest lap, most laps led, and inversion are added separately.'
+      : 'Championship points are awarded to the top 15 finishers. Pole position and fastest lap each earn one bonus point.' + (Number(season.id) >= 4 ? ' The pole winner earns four more points for inverting the field, for five total including pole.' : '');
+    const finishPoints = Object.keys(pointsSystem).map((place) => `<div class="point-cell"><span>P${place}</span><strong>${finishingPoints(season, place)}</strong></div>`).join('');
     const bonusPoints = [
-      ['Pole position', '+1', 'One point for earning pole.'],
-      ['Fastest lap', '+1', 'One point for setting fastest lap.'],
-      ['Invert field', '+' + championshipInvertBonus, 'Season 4 onward: added to the pole point, for +5 total.']
+      ['Pole position', '+' + (scoring?.pole ?? 1), 'One point for earning pole.'],
+      ['Fastest lap', '+' + (scoring?.fastestLap ?? 1), 'One point for setting fastest lap.'],
+      ...(scoring ? [['Most laps led', '+' + scoring.mostLapsLed, 'Awarded for leading the most laps.']] : []),
+      ...(Number(season.id) >= 4 ? [['Invert field', '+' + (scoring?.invert ?? championshipInvertBonus), 'Only the pole winner can earn it, for +5 total including pole.']] : [])
     ].map(([label, points, description]) => `<div class="point-cell point-cell-bonus"><span>${label}</span><strong>${points}</strong><small>${description}</small></div>`).join('');
     elements.pointsSystem.innerHTML = finishPoints + bonusPoints;
   }
@@ -490,6 +517,7 @@
   }
   function enhChange(value) { return value === null || value === undefined ? '—' : (value > 0 ? '+' : '') + value; }
   function enhTrackName(race) {
+    if (race.historyTrack) return race.historyTrack;
     const raw = String(race.name || 'TBC').replace(/\s*\([^)]+\)\s*$/, '').trim();
     const compact = raw.toLowerCase().replace(/[^a-z0-9]+/g, '');
     if (compact === 'lemans' || compact === 'houratlemans' || compact === 'houroflemans') return 'Le Mans';
@@ -728,7 +756,7 @@
   Object.assign(sortDefaults, { positionsGained: 'desc', positionsLost: 'desc', netPositions: 'desc' });
   Object.assign(sortLabels, { positionsGained: 'total positions gained', positionsLost: 'total positions lost', netPositions: 'net positions gained/lost' });
   function renderStandings(standings) {
-    const showInvertPoints = getSeason().id === '4';
+    const showInvertPoints = Number(getSeason().id) >= 4;
     elements.standingsHeaders.innerHTML = '<tr>' +
       enhStandingsHeader('Pos', 'championshipPosition') + enhStandingsHeader('Driver', 'name') + enhStandingsHeader('Points', 'points') +
       enhStandingsHeader('Avg. finish', 'avgFinish') + enhStandingsHeader('Avg. qualifying', 'avgQualifying') + enhStandingsHeader('Laps led', 'lapsLed') +
@@ -791,8 +819,7 @@
         const starters = members.map((member) => {
           const result = member.driver?.results[index];
           if (!result || result.position === null || result.position === undefined) return null;
-          const bonuses = getChampionshipBonus({ ...result, race, roundIndex: index }, season);
-          return { name: member.name, points: (result.points || 0) + bonuses.totalBonusPoints };
+          return { name: member.name, points: raceChampionshipPoints({ ...result, race, roundIndex: index }, season) };
         }).filter(Boolean);
         const totalPoints = starters.reduce((total, entry) => total + entry.points, 0);
         return {
@@ -1942,14 +1969,17 @@
     }
     const round = selected;
     if (!round) { elements.roundResults.innerHTML = '<p class="no-results">No round is selected.</p>'; return; }
-    const classifiedRows = sourceSeason.drivers.map((driver) => ({ name: driver.name, result: driver.results[round.index] || {} }))
+    const classifiedRows = sourceSeason.drivers.map((driver) => {
+      const result = driver.results[round.index] || {};
+      return { name: driver.name, result: sourceSeason.scoring ? { ...result, points: raceChampionshipPoints({ ...result, roundIndex: round.index }, sourceSeason) } : result };
+    })
       .filter((entry) => enhResultHasFinish(entry.result) || enhResultHasQualifying(entry.result))
       .sort((a, b) => (a.result.position || 999) - (b.result.position || 999) || (a.result.qualifyingPosition || 999) - (b.result.qualifyingPosition || 999) || a.name.localeCompare(b.name));
     const powerByDriver = new Map(getRacePowerRankings(sourceSeason, round).map((driver) => [driver.name, driver]));
     const sortedRows = enhSortRoundRows(classifiedRows, powerByDriver);
     const hasZayResult = classifiedRows.some((entry) => entry.name === 'Zay Smitty');
     const rows = hasZayResult ? sortedRows : sortedRows.concat({ name: 'Zay Smitty', result: { position: null, qualifyingPosition: null, points: 0, lapsLed: 0, pole: false, fastestLap: false }, dotdOnly: true });
-    const indicators = (entry) => (entry.result.pole ? '<span class="result-badge pole-badge">Pole</span>' : '') + (entry.result.fastestLap ? '<span class="result-badge fl-badge">FL</span>' : '') + (entry.result.pole && championshipInvertRounds[sourceSeason.id]?.has(round.index) ? '<span class="result-badge invert-badge">(Invert)</span>' : '') + (entry.name === 'Zay Smitty' ? '<span class="result-badge dotd-badge">DOTD</span>' : '');
+    const indicators = (entry) => (entry.result.pole ? '<span class="result-badge pole-badge">Pole</span>' : '') + (entry.result.fastestLap ? '<span class="result-badge fl-badge">FL</span>' : '') + (hasInversion({ ...entry.result, roundIndex: round.index }, sourceSeason) ? '<span class="result-badge invert-badge">(Invert)</span>' : '') + (entry.name === 'Zay Smitty' ? '<span class="result-badge dotd-badge">DOTD</span>' : '');
     const sortControl = (label, key) => '<button class="sort-button" type="button" data-round-sort-key="' + key + '" aria-pressed="' + (state.roundSortKey === key) + '">' + label + ' <span class="sort-icon" aria-hidden="true">' + (state.roundSortKey === key ? (state.roundSortDirection === 'asc' ? '↑' : '↓') : '↕︎') + '</span></button>';
     const sortControls = '<div class="result-sort-controls" aria-label="Sort race results"><span>Sort results</span><div>' + sortControl('Finish', 'position') + sortControl('Driver', 'name') + sortControl('Qualifying', 'qualifyingPosition') + sortControl('Laps led', 'lapsLed') + sortControl('Points', 'points') + sortControl('Power', 'powerRanking') + '</div></div>';
     const cards = rows.map((entry) => '<div class="result-row"><span class="result-position">' + position(entry.result.position) + '</span><div class="result-name">' + driverLink(entry.name, 'result-driver-link') + '<span class="result-indicators">' + indicators(entry) + '</span></div><span class="result-qualifying">' + position(entry.result.qualifyingPosition) + '<small>Qualifying</small></span><span class="result-laps-led">' + (entry.result.lapsLed || '—') + '<span>Laps led</span></span><span class="result-points">' + (entry.dotdOnly ? '0' : (entry.result.points ?? '—')) + '<span>Points</span></span><span class="result-power-ranking">' + (entry.dotdOnly ? '—' : powerScore(powerByDriver.get(entry.name)?.overall)) + '<span>Power</span></span></div>').join('');
@@ -2014,6 +2044,7 @@
   // decoration out of a render wrapper prevents multiple profile renderers from
   // wrapping and re-entering one another.
   // Season 5 predictions use archived performance plus recorded Season 5 form.
+  // Forecasts use the simulated winner as a proxy for most laps led, and do not assume an elective invert.
   // They are estimates, not sportsbook lines or guarantees.
   const predictionSeasonId = '5';
   const predictionRetiredDrivers = new Set(['Trevor Levine', 'Nick Collier', 'YattMan']);
@@ -2362,8 +2393,8 @@
       if (!includeRecorded || !predictionCompletedRound(season, round)) return;
       season.drivers.forEach((driver) => {
         if (!(driver.name in points)) return;
-        const result = driver.results[round.index] || {}; const bonus = getChampionshipBonus({ ...result, roundIndex: round.index }, season);
-        points[driver.name] += (result.points || 0) + bonus.totalBonusPoints;
+        const result = driver.results[round.index] || {};
+        points[driver.name] += raceChampionshipPoints({ ...result, roundIndex: round.index }, season);
         wins[driver.name] += result.position === 1 ? 1 : 0;
       });
     });
@@ -2382,7 +2413,7 @@
         // Sampling preserves those event-specific strengths in every simulation.
         const sampledRows = predictionSimulationRows(rows, random);
         const order = predictionDrawOrder(sampledRows, random);
-        order.forEach((rowIndex, positionIndex) => { const name = rows[rowIndex].name; points[name] += pointsSystem[positionIndex + 1] || 0; wins[name] += positionIndex === 0 ? 1 : 0; });
+        order.forEach((rowIndex, positionIndex) => { const name = rows[rowIndex].name; points[name] += finishingPoints(season, positionIndex + 1) + (positionIndex === 0 ? (season.scoring?.mostLapsLed || 0) : 0); wins[name] += positionIndex === 0 ? 1 : 0; });
         points[sampledRows[predictionPick(sampledRows.map((_, index) => index), sampledRows, random, 'poleWeight')].name] += 1;
         points[sampledRows[predictionPick(sampledRows.map((_, index) => index), sampledRows, random, 'fastestLapWeight')].name] += 1;
       });
@@ -2547,8 +2578,7 @@
     const entries = team.drivers.map((name) => {
       const driver = season.drivers.find((item) => item.name === name); const result = driver?.results[round.index] || null;
       if (!result || !enhResultHasFinish(result)) return null;
-      const bonus = getChampionshipBonus({ ...result, race: round.race, roundIndex: round.index }, season);
-      return { name, result, points: (result.points || 0) + bonus.totalBonusPoints };
+      return { name, result, points: raceChampionshipPoints({ ...result, race: round.race, roundIndex: round.index }, season) };
     }).filter(Boolean);
     const finishes = entries.map((entry) => entry.result.position); const qualifying = entries.map((entry) => entry.result.qualifyingPosition).filter(Number.isFinite);
     const totalPoints = entries.reduce((total, entry) => total + entry.points, 0);
@@ -2725,7 +2755,7 @@
   function teamRacePrediction(season, round) {
     const data = predictionRaceSimulationData(season, round); const teams = constructorsTeamsBySeason[season.id]?.teams || []; const tallies = teams.map(() => ({ win: 0, podium: 0, finish: 0, points: 0, count: 0 }));
     data.finishingOrders.forEach((order, simulation) => {
-      const scored = teams.map((team, teamIndex) => { const members = team.drivers.map((name) => data.rows.findIndex((row) => row.name === name)).filter((index) => index >= 0); const positions = members.map((index) => order.indexOf(index) + 1).filter((position) => position > 0); const pole = data.rows[data.poleWinners[simulation]]?.name; const fastest = data.rows[data.fastestLapWinners?.[simulation]]?.name; const points = members.reduce((total, index) => { const name = data.rows[index].name; return total + (pointsSystem[order.indexOf(index) + 1] || 0) + (name === pole ? 1 : 0) + (name === fastest ? 1 : 0); }, 0); return { team, teamIndex, averageFinish: positions.length ? positions.reduce((total, value) => total + value, 0) / positions.length : Infinity, averagePoints: members.length ? points / members.length : 0 }; }).filter((row) => Number.isFinite(row.averageFinish)).sort((a, b) => a.averageFinish - b.averageFinish || b.averagePoints - a.averagePoints);
+      const scored = teams.map((team, teamIndex) => { const members = team.drivers.map((name) => data.rows.findIndex((row) => row.name === name)).filter((index) => index >= 0); const positions = members.map((index) => order.indexOf(index) + 1).filter((position) => position > 0); const pole = data.rows[data.poleWinners[simulation]]?.name; const fastest = data.rows[data.fastestLapWinners?.[simulation]]?.name; const points = members.reduce((total, index) => { const name = data.rows[index].name; return total + finishingPoints(season, order.indexOf(index) + 1) + (order[0] === index ? (season.scoring?.mostLapsLed || 0) : 0) + (name === pole ? 1 : 0) + (name === fastest ? 1 : 0); }, 0); return { team, teamIndex, averageFinish: positions.length ? positions.reduce((total, value) => total + value, 0) / positions.length : Infinity, averagePoints: members.length ? points / members.length : 0 }; }).filter((row) => Number.isFinite(row.averageFinish)).sort((a, b) => a.averageFinish - b.averageFinish || b.averagePoints - a.averagePoints);
       scored.forEach((row, rank) => { const tally = tallies[row.teamIndex]; tally.count += 1; tally.finish += row.averageFinish; tally.points += row.averagePoints; tally.win += rank === 0 ? 1 : 0; tally.podium += rank < 3 ? 1 : 0; });
     });
     return teams.map((team, index) => { const tally = tallies[index]; return { team, name: team.name, winProbability: tally.count ? tally.win / tally.count : 0, podiumProbability: tally.count ? tally.podium / tally.count : 0, expectedAvgFinish: tally.count ? tally.finish / tally.count : null, expectedAveragePoints: tally.count ? tally.points / tally.count : null }; }).sort((a, b) => a.expectedAvgFinish - b.expectedAvgFinish || b.winProbability - a.winProbability);
@@ -2733,7 +2763,7 @@
   function renderTeamRacePredictions(season, round) { const rows = teamRacePrediction(season, round); return '<section class="prediction-panel team-predictions-panel"><div class="panel-title"><div><p class="eyebrow">Constructors forecast</p><h3>Team Predictions</h3></div><p>Calculated from the exact driver-level simulations above, then scored as an average among each team’s entered drivers.</p></div><div class="table-shell"><table class="profile-table team-predictions-table"><thead><tr><th>Predicted order</th><th>Team</th><th>Win probability</th><th>Podium probability</th><th>Expected avg. finish</th><th>Expected avg. points</th></tr></thead><tbody>' + rows.map((row, index) => '<tr><td>P' + (index + 1) + '</td><td>' + teamLogo(row.team, true) + teamLink(row.team, 'team-link') + '</td><td>' + predictionPercent(row.winProbability) + '</td><td>' + predictionPercent(row.podiumProbability) + '</td><td>' + average(row.expectedAvgFinish) + '</td><td>' + constructorsPoints(row.expectedAveragePoints) + '</td></tr>').join('') + '</tbody></table></div></section>'; }
   function teamChampionshipPrediction(season) {
     const teams = constructorsTeamsBySeason[season.id]?.teams || []; const rounds = getScheduleRounds(season).filter((round) => !predictionCompletedRound(season, round)); const forecasts = rounds.map((round) => ({ round, rows: predictionRaceRows(season, round) })); const starting = constructorsSeasonStandings(season).teams; const cacheKey = [season.id, ...forecasts.flatMap(({ round, rows }) => rows.map((row) => round.index + ':' + row.name + ':' + row.rating.toFixed(5))), ...starting.map((team) => team.id + ':' + team.seasonPoints.toFixed(6))].join('|'); if (teamChampionshipPredictionCache.has(cacheKey)) return teamChampionshipPredictionCache.get(cacheKey); const tallies = teams.map(() => ({ champion: 0, position: 0, points: 0 })); const simulations = 750; const seed = 'team-championship|' + cacheKey; const random = predictionRandom(seed);
-    for (let simulation = 0; simulation < simulations; simulation += 1) { const totals = Object.fromEntries(teams.map((team) => [team.id, starting.find((row) => row.id === team.id)?.seasonPoints || 0])); forecasts.forEach(({ rows: forecast }) => { const sampled = predictionSimulationRows(forecast, random); const order = predictionDrawOrder(sampled, random); const pole = sampled[predictionPick(sampled.map((_, index) => index), sampled, random, 'poleWeight')]?.name; const fastest = sampled[predictionPick(sampled.map((_, index) => index), sampled, random, 'fastestLapWeight')]?.name; teams.forEach((team) => { const members = team.drivers.map((name) => forecast.findIndex((row) => row.name === name)).filter((index) => index >= 0); const points = members.reduce((sum, index) => { const name = forecast[index].name; return sum + (pointsSystem[order.indexOf(index) + 1] || 0) + (name === pole ? 1 : 0) + (name === fastest ? 1 : 0); }, 0); if (members.length) totals[team.id] += points / members.length; }); }); const order = teams.slice().sort((a, b) => totals[b.id] - totals[a.id] || a.name.localeCompare(b.name)); order.forEach((team, index) => { tallies[teams.indexOf(team)].champion += index === 0 ? 1 : 0; tallies[teams.indexOf(team)].position += index + 1; tallies[teams.indexOf(team)].points += totals[team.id]; }); }
+    for (let simulation = 0; simulation < simulations; simulation += 1) { const totals = Object.fromEntries(teams.map((team) => [team.id, starting.find((row) => row.id === team.id)?.seasonPoints || 0])); forecasts.forEach(({ rows: forecast }) => { const sampled = predictionSimulationRows(forecast, random); const order = predictionDrawOrder(sampled, random); const pole = sampled[predictionPick(sampled.map((_, index) => index), sampled, random, 'poleWeight')]?.name; const fastest = sampled[predictionPick(sampled.map((_, index) => index), sampled, random, 'fastestLapWeight')]?.name; teams.forEach((team) => { const members = team.drivers.map((name) => forecast.findIndex((row) => row.name === name)).filter((index) => index >= 0); const points = members.reduce((sum, index) => { const name = forecast[index].name; return sum + finishingPoints(season, order.indexOf(index) + 1) + (order[0] === index ? (season.scoring?.mostLapsLed || 0) : 0) + (name === pole ? 1 : 0) + (name === fastest ? 1 : 0); }, 0); if (members.length) totals[team.id] += points / members.length; }); }); const order = teams.slice().sort((a, b) => totals[b.id] - totals[a.id] || a.name.localeCompare(b.name)); order.forEach((team, index) => { tallies[teams.indexOf(team)].champion += index === 0 ? 1 : 0; tallies[teams.indexOf(team)].position += index + 1; tallies[teams.indexOf(team)].points += totals[team.id]; }); }
     const forecast = teams.map((team, index) => ({ team, championshipProbability: tallies[index].champion / simulations, expectedPosition: tallies[index].position / simulations, expectedPoints: tallies[index].points / simulations })).sort((a, b) => b.championshipProbability - a.championshipProbability || a.expectedPosition - b.expectedPosition);
     teamChampionshipPredictionCache.set(cacheKey, forecast); return forecast;
   }
@@ -2970,6 +3000,7 @@
   window.GTO_LEAGUE = {
     seasons,
     pointsSystem,
+    raceChampionshipPoints,
     getArchiveRounds,
     getScheduleRounds,
     calculateStandings,
@@ -3090,10 +3121,10 @@
     window.scrollTo(0,0);
   }
   const originalPreviewRender=renderSeason;
-  renderSeason=function(){originalPreviewRender();previewRenderHome();};
+  renderSeason=function(){originalPreviewRender();renderPointsSystem();previewRenderHome();};
   trackArchive=window.GTO_TRACK_STATS.withOverall(trackArchive,getRacePowerRankings,getParticipationFactor);
   renderTrackLeaderboards();
-  renderPointsSystem();previewRead();renderRecords();
+  previewRead();renderRecords();
   window.addEventListener('popstate',previewRead);
   window.addEventListener('hashchange',()=>{const id=location.hash.slice(1)||'top';if(previewPanels.has(id)&&id!==previewCurrent)previewRead();});
   elements.tabs.addEventListener('click',event=>{if(event.target.closest('[data-season-index]'))previewSave(previewCurrent);});
