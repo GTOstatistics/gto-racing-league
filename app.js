@@ -2080,7 +2080,8 @@
   function predictionSeason() { return seasons.find((season) => season.id === predictionSeasonId); }
   function predictionDrivers(season) {
     const names = [...new Set([...(season?.predictionDrivers || []), ...(season?.drivers || []).map((driver) => driver.name)])];
-    return names.filter((name) => !predictionRetiredDrivers.has(name)).sort((a, b) => a.localeCompare(b));
+    const excluded = new Set(season?.predictionExcludedDrivers || []);
+    return names.filter((name) => !predictionRetiredDrivers.has(name) && !excluded.has(name)).sort((a, b) => a.localeCompare(b));
   }
   function predictionEntries(name, season, includeCurrentSeason = true) {
     return enhEntriesForDriver(name).filter((entry) => includeCurrentSeason || entry.season.id !== season.id);
@@ -3029,6 +3030,7 @@
     calculateStandings,
     getCarClass,
     getRoundLaps,
+    predictionDrivers,
     predictionRaceForecast,
     predictionRaceSimulationData,
     predictionHeadToHeadData,

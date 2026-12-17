@@ -15,8 +15,9 @@ window.GTO_DATA.seasons.push({
   name: 'Season 5',
   scheduleOnly: true,
   scoring: { baseMax: 15, podium: { 1: 10, 2: 5, 3: 3 }, pole: 1, fastestLap: 1, mostLapsLed: 3, invert: 4 },
+  predictionExcludedDrivers: ['Braxton Marshall'],
   predictionDrivers: [
-    'Austin', 'Bard Wurton', 'Braxton Marshall', 'Colin Mckevitt', 'Cross Alberti', 'Dante Quarato',
+    'Austin', 'Bard Wurton', 'Colin Mckevitt', 'Cross Alberti', 'Dante Quarato',
     'David Pinkston', 'Gavyn Morrison', 'Ike Klockman', 'Jack Mckevitt', 'Javin Tucker', 'Landon Beech',
     'Nick Collier', 'Peter Braxton', 'Rashad Metze', 'Trevor Levine', 'YattMan', 'Zay Smitty'
   ],

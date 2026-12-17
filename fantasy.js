@@ -100,7 +100,7 @@
     let forecast = [];
     try { forecast = window.GTO_LEAGUE.predictionRaceForecast(sourceSeason, race) || []; } catch (_) { forecast = []; }
     if (forecast.length) return forecast.filter((row) => !isRetired(row.name));
-    return (sourceSeason.predictionDrivers || []).filter((name) => !isRetired(name)).map((name) => ({ name, winProbability: 0, rating: 50 }));
+    return window.GTO_LEAGUE.predictionDrivers(sourceSeason).map((name) => ({ name, winProbability: 0, rating: 50 }));
   }
 
   function projectedFantasyField(seasonId, raceIndex) {
@@ -428,7 +428,7 @@
     const selected = selectedAdminRound(); if (!selected.race) throw new Error('Choose a scheduled Season 5 round.');
     const openInput = root.querySelector('[data-fantasy-open-time]')?.value; const lockInput = root.querySelector('[data-fantasy-lock-time]')?.value;
     if (!openInput || !lockInput) throw new Error('Set both Eastern opening and locking times before publishing this round.');
-    if (!state.adminPreview.length) state.adminPreview = calculateTierPreview(ACTIVE_SEASON, selected.index);
+    state.adminPreview = calculateTierPreview(ACTIVE_SEASON, selected.index);
     if (!state.adminPreview.length) throw new Error('Generate a valid tier preview before publishing.');
     const existing = adminRoundRecord(); const prior = state.rounds.find((row) => row.season_id === ACTIVE_SEASON && Number(row.race_index) === selected.index - 1);
     if (prior && !['scored', 'canceled'].includes(prior.status)) throw new Error('Score or cancel the previous Fantasy League round before opening this one.');
