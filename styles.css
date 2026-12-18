@@ -951,3 +951,60 @@ tbody tr:hover { background: var(--surface-soft); }
 .standings-bonus-breakdown-row li a, .standings-bonus-breakdown-row li strong { color: var(--ink); font-weight: 700; }
 .standings-bonus-breakdown-row li a { text-decoration: underline; overflow-wrap: anywhere; }
 .standings-bonus-button[aria-expanded="true"] { border-color: var(--accent); }
+
+/* Inline source rows for leaderboard totals and averages. */
+.table-shell .leaderboard-stat-button, .mini-table-shell .leaderboard-stat-button {
+  background: transparent; border-color: transparent; min-height: 1.65em; min-width: 1.6em;
+  padding: .08em .24em;
+}
+.table-shell .leaderboard-stat-button:is(:hover,[aria-expanded="true"]),
+.mini-table-shell .leaderboard-stat-button:is(:hover,[aria-expanded="true"]) {
+  background: var(--surface-strong); border-color: var(--accent);
+}
+tr.standings-bonus-breakdown-row > td {
+  background: var(--surface-strong); color: var(--ink); text-align: left;
+  padding: .55rem 1rem .55rem 1.6rem; white-space: normal;
+}
+.leaderboard-drill-heading { font-weight: 800; margin-bottom: .2rem; }
+.leaderboard-drill-note { color: var(--muted); margin: .25rem 0; max-width: 42rem; }
+
+/* Keep Fantasy Admin's data and controls inside their own panels. */
+.fantasy-admin-panel { width: 100%; min-width: 0; }
+.fantasy-admin-panel .panel-title { flex-wrap: wrap; gap: 8px 18px; }
+.fantasy-admin-panel .fantasy-admin-grid {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  gap: 16px;
+  align-items: start;
+}
+.fantasy-admin-panel .fantasy-admin-scoring-grid {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+.fantasy-admin-panel .fantasy-admin-grid + .fantasy-admin-grid { margin-top: 16px; }
+.fantasy-admin-panel :is(.fantasy-admin-grid > section, .fantasy-admin-block, label, form) {
+  min-width: 0;
+  max-width: 100%;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+}
+.fantasy-admin-panel .fantasy-admin-grid > section > p:not(.fantasy-security-note, .fantasy-empty) { margin: 0; }
+.fantasy-admin-panel form { display: grid; gap: 12px; justify-items: start; }
+.fantasy-admin-panel form > label { width: 100%; }
+.fantasy-admin-panel :is(input:not([type=checkbox]), select) { width: 100%; min-width: 0; max-width: 100%; }
+.fantasy-admin-panel button { max-width: 100%; white-space: normal; }
+.fantasy-admin-panel .table-shell { width: 100%; min-width: 0; max-width: 100%; overflow-x: auto; }
+.fantasy-admin-panel .table-shell > .fantasy-table { width: 100%; min-width: 600px; }
+.fantasy-admin-panel .fantasy-admin-audit .fantasy-table { min-width: 0; table-layout: fixed; }
+.fantasy-admin-panel .fantasy-admin-audit :is(th, td) { white-space: normal; overflow-wrap: anywhere; }
+.fantasy-admin-panel .fantasy-admin-audit th:nth-child(-n+2) { width: 20%; }
+.fantasy-admin-panel .fantasy-driver-row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.fantasy-admin-panel .fantasy-driver-row > * { overflow-wrap: anywhere; }
+@media (max-width: 980px), (hover: none) and (pointer: coarse) {
+  .fantasy-admin-panel .fantasy-admin-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 620px) {
+  .fantasy-admin-panel { padding: 12px; }
+  .fantasy-admin-panel :is(.fantasy-admin-grid section, .fantasy-admin-block) { padding: 12px; }
+  .fantasy-admin-panel .fantasy-driver-row { grid-template-columns: minmax(0, 1fr) minmax(0, auto); }
+  .fantasy-admin-panel .fantasy-admin-audit :is(th, td) { padding-inline: 6px; }
+  .fantasy-admin-panel .fantasy-admin-audit th:nth-child(-n+2) { width: 25%; }
+}

@@ -63,6 +63,7 @@
   }
 
   function measure(element) {
+    if (element.closest('.fantasy-admin-panel')) return;
     const isTable = element.tagName === 'TABLE';
     const shell = isTable ? element.parentElement : element;
     const section = shell.closest(scopeSelector);
