@@ -22,7 +22,7 @@ window.GTO_DATA.seasons.push({
     'Nick Collier', 'Peter Braxton', 'Rashad Metze', 'Trevor Levine', 'YattMan', 'Zay Smitty'
   ],
   races: [
-    { name: "Daytona 50.0 (Drafting)", label: 'Race 1' },
+    { name: "Daytona 50.0 (Drafting)", label: 'Race 1 (50 Laps)', invertedField: false },
     { name: "Barcelona Rallycross (Dirt)", label: 'Race 2' },
     { name: "Barcelona – GTO Layout (Super Formula)", historyTrack: "Barcelona", label: 'Race 3' },
     { name: "Mount Panorama (Gr.3)", label: 'Race 4' },
@@ -38,7 +38,20 @@ window.GTO_DATA.seasons.push({
     { name: "Monza (GT1s)", label: 'Race 14' },
     { name: "Blue Moon Championship (Drafting)", historyTrack: "Blue Moon", label: 'Race 15' }
   ],
-  drivers: []
+  drivers: [
+    {"name":"Jack Mckevitt","results":[{"position":1,"points":25,"lapsLed":5,"qualifyingPosition":3,"pole":false,"fastestLap":false,"raceTimeGap":"45:20.622"}]},
+    {"name":"Colin Mckevitt","results":[{"position":2,"points":19,"lapsLed":3,"qualifyingPosition":5,"pole":false,"fastestLap":false,"raceTimeGap":"+0.015"}]},
+    {"name":"Javin Tucker","results":[{"position":3,"points":16,"lapsLed":7,"qualifyingPosition":11,"pole":false,"fastestLap":true,"raceTimeGap":"+0.026"}]},
+    {"name":"Gavyn Morrison","results":[{"position":4,"points":12,"lapsLed":3,"qualifyingPosition":4,"pole":false,"fastestLap":false,"raceTimeGap":"+0.054"}]},
+    {"name":"Dante Quarato","results":[{"position":5,"points":11,"lapsLed":3,"qualifyingPosition":12,"pole":false,"fastestLap":false,"raceTimeGap":"+0.094"}]},
+    {"name":"GT4","results":[{"position":6,"points":10,"lapsLed":14,"qualifyingPosition":1,"pole":true,"fastestLap":false,"raceTimeGap":"+0.197"}]},
+    {"name":"David Pinkston","results":[{"position":7,"points":9,"lapsLed":null,"qualifyingPosition":9,"pole":false,"fastestLap":false,"raceTimeGap":"+0.597"}]},
+    {"name":"Bard Wurton","results":[{"position":8,"points":8,"lapsLed":7,"qualifyingPosition":6,"pole":false,"fastestLap":false,"raceTimeGap":"+5.825"}]},
+    {"name":"Peter Braxton","results":[{"position":9,"points":7,"lapsLed":5,"qualifyingPosition":2,"pole":false,"fastestLap":false,"raceTimeGap":"+5.958"}]},
+    {"name":"Landon Beech","results":[{"position":10,"points":6,"lapsLed":null,"qualifyingPosition":10,"pole":false,"fastestLap":false,"raceTimeGap":"+6.029"}]},
+    {"name":"Rashad Metze","results":[{"position":11,"points":5,"lapsLed":3,"qualifyingPosition":7,"pole":false,"fastestLap":false,"raceTimeGap":"+20.000"}]},
+    {"name":"Zay Smitty","results":[{"position":12,"points":4,"lapsLed":null,"qualifyingPosition":8,"pole":false,"fastestLap":false,"raceTimeGap":null}]}
+  ]
 });
 // End of extracted data
 
