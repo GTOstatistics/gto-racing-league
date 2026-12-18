@@ -387,7 +387,7 @@
     const showPositions = state.recordType === 'race' || state.recordType === 'qualifying'; elements.recordPositionTabs.hidden = !showPositions; if (!showPositions) return;
     if (!elements.recordPositionTabs.children.length) {
       const exact = Array.from({ length: 15 }, (_, index) => [String(index + 1), 'P' + (index + 1)]);
-      const other = [['top3', 'Top 3'], ['top5', 'Top 5'], ['all', 'All']];
+      const other = [['top3', 'Top 3'], ['top5', 'Top 5'], ['outside3', 'Outside Top 3'], ['outside5', 'Outside Top 5'], ['all', 'All']];
       const buttons = (choices) => choices.map(([value, label]) =>
         `<button class="position-tab" type="button" data-record-position="${value}" aria-pressed="false">${label}</button>`
       ).join('');
@@ -1246,26 +1246,41 @@
     if (state.recordPosition === 'all') { renderPositionMatrix(drivers, countsKey, eyebrow); return; }
     const selected = state.recordPosition;
     const isTop = selected.startsWith('top');
-    const limit = Number(isTop ? selected.slice(3) : selected);
-    const positions = isTop ? Array.from({ length: limit }, (_, index) => index + 1) : [limit];
+    const isOutside = selected.startsWith('outside');
+    const limit = Number(isOutside ? selected.slice(7) : isTop ? selected.slice(3) : selected);
+    const positions = isOutside ? Array.from({ length: 15 - limit }, (_, index) => limit + index + 1)
+      : isTop ? Array.from({ length: limit }, (_, index) => index + 1) : [limit];
+    const rangeLabel = isOutside ? `Outside Top ${limit}` : isTop ? `Top ${limit}` : `P${limit}`;
     const count = (driver) => positions.reduce((total, pos) => total + (driver[countsKey][pos] || 0), 0);
     const ranked = drivers.map((driver) => ({ driver, total: count(driver) }))
       .sort((a, b) => b.total - a.total || b.driver.completed.length - a.driver.completed.length || a.driver.name.localeCompare(b.driver.name))
-      .map(({driver, total}, index) => ({driver:driver.name, total, rank:total ? index + 1 : null, starts:driver.completed.length,
-        wins:driver.wins, poles:driver.poles, fastestLaps:driver.fastestLaps, lapsLed:driver.lapsLed}));
+      .map(({driver, total}, index) => {
+        const positionKey = race ? 'position' : 'qualifyingPosition';
+        const matching = driver.entries.filter(entry => positions.includes(entry[positionKey]));
+        const { wins, poles, fastestLaps, lapsLed } = getStats(matching);
+        return {driver:driver.name, total, rank:total ? index + 1 : null, starts:driver.completed.length,
+          wins, poles, fastestLaps, lapsLed};
+      });
     const scope = `position-leaderboard-${state.recordType}-${selected}`;
     const sort = state.extraSorts[scope] || { key:'rank', direction:'asc' };
     const columns = [
       ['rank', 'Rank', (r) => r.rank ? String(r.rank).padStart(2, '0') : '—'],
       ['driver', 'Driver', (r) => driverLink(r.driver, 'record-driver-link')],
-      ['total', isTop ? `Top ${limit} total` : `P${limit} total`, (r) => r.total],
+      ['total', `${rangeLabel} total`, (r) => r.total],
       ['starts', 'Race starts', (r) => r.starts],
-      ['wins', 'Wins'], ['poles', 'Poles'], ['fastestLaps', 'Fastest laps'], ['lapsLed', 'Laps led']
+      ['wins', 'Wins', (r) => r.total ? r.wins : '—'],
+      ['poles', 'Poles', (r) => r.total ? r.poles : '—'],
+      ['fastestLaps', 'Fastest laps', (r) => r.total ? r.fastestLaps : '—'],
+      ['lapsLed', 'Laps led', (r) => r.total ? r.lapsLed : '—']
     ];
-    const label = isTop ? `Most top ${limit} ${race ? 'finishes' : 'qualifying results'}`
-      : limit === 1 ? (race ? 'Most wins' : 'Most poles') : `Most P${limit} ${race ? 'finishes' : 'qualifying results'}`;
+    const resultType = race ? 'finishes' : 'qualifying results';
+    const label = isOutside ? `Most ${resultType} outside the top ${limit}`
+      : isTop ? `Most top ${limit} ${resultType}`
+      : limit === 1 ? (race ? 'Most wins' : 'Most poles') : `Most P${limit} ${resultType}`;
+    const rangeNote = isOutside ? `from P${limit + 1} through P15` : isTop ? `from P1 through P${limit}` : `at P${limit}`;
+    const missingLast = ['rank', 'wins', 'poles', 'fastestLaps', 'lapsLed'].includes(sort.key);
     const sorted = [...ranked].sort((a, b) => {
-      if (sort.key === 'rank' && (a.rank === null || b.rank === null)) return (a.rank === null) - (b.rank === null);
+      if (missingLast && (!a.total || !b.total)) return Number(!a.total) - Number(!b.total);
       const order = sort.key === 'driver' ? a.driver.localeCompare(b.driver) : a[sort.key] - b[sort.key];
       return order * (sort.direction === 'asc' ? 1 : -1);
     });
@@ -1277,7 +1292,7 @@
       const css = key === 'rank' ? `standing-rank${row.rank && row.rank <= 3 ? ' top-three' : ''}` : key === 'total' ? 'record-total' : '';
       return `<td${css ? ` class="${css}"` : ''}>${render ? render(row) : (row[key] || '—')}</td>`;
     }).join('')}</tr>`).join('');
-    elements.records.innerHTML = `<div class="records-header"><div><p class="eyebrow">${eyebrow}</p><h3>${label}</h3></div><p>Career results ${isTop ? `from P1 through P${limit}` : `at P${limit}`}. Select a column to sort.</p></div><div class="table-shell records-table-shell"><table class="records-table position-leaderboard"><thead><tr>${headers}</tr></thead><tbody>${rows}</tbody></table></div>`;
+    elements.records.innerHTML = `<div class="records-header"><div><p class="eyebrow">${eyebrow}</p><h3>${label}</h3></div><p>Wins, poles, fastest laps and laps led count only races ${race ? 'finished' : 'qualified'} ${rangeNote}. Race starts is the career total. Select a column to sort.</p></div><div class="table-shell records-table-shell"><table class="records-table position-leaderboard"><thead><tr>${headers}</tr></thead><tbody>${rows}</tbody></table></div>`;
   }
   function enhH2H(nameA, nameB, kind, seasonFilter) {
     const meetings = enhAllRounds(seasonFilter).map((round) => {
@@ -2026,7 +2041,17 @@
       const isMatrix = scope.startsWith('position-matrix-'), isLeaderboard = scope.startsWith('position-leaderboard-');
       const prior = current || (isMatrix ? { key: '1', direction: 'desc' } : isLeaderboard ? { key: 'rank', direction: 'asc' } : null);
       const ascending = ((isMatrix || isLeaderboard) && key === 'driver') || (isLeaderboard && key === 'rank');
-      state.extraSorts[scope] = prior && prior.key === key ? { key, direction: prior.direction === 'asc' ? 'desc' : 'asc' } : { key, direction: ascending ? 'asc' : 'desc' }; renderRecords();
+      state.extraSorts[scope] = prior && prior.key === key ? { key, direction: prior.direction === 'asc' ? 'desc' : 'asc' } : { key, direction: ascending ? 'asc' : 'desc' };
+      const shell = (isMatrix || isLeaderboard) ? button.closest('.table-shell') : null;
+      const scrollLeft = shell?.scrollLeft;
+      renderRecords();
+      if (scrollLeft !== undefined) {
+        const nextButton = elements.records.querySelector(`[data-extra-sort-scope="${scope}"][data-extra-sort-key="${key}"]`);
+        if (nextButton) {
+          nextButton.closest('.table-shell').scrollLeft = scrollLeft;
+          nextButton.focus({ preventScroll: true });
+        }
+      }
     });
     elements.records.addEventListener('change', (event) => {
       if (!event.target.matches('[data-special-record-filter]')) return;
@@ -3147,9 +3172,10 @@
     standings:[['standings','Standings']],
     results:[['results','Results'],['schedule','Schedule'],['all-races','All Races']],
     'track-history':[['track-history','Track History']],
+    'car-stats':[['car-stats','Car Stats']],
     'driver-profile':[['driver-profile','Profiles'],['comparison','Compare']],
     teams:[['teams','Teams']],
-    'power-rankings':[['power-rankings','Power Rankings'],['predictions','Predictions'],['car-stats','Car Stats']],
+    'power-rankings':[['power-rankings','Power Rankings'],['predictions','Predictions']],
     records:[['records','Records']],
     'fantasy-league':[['fantasy-league','Fantasy']]
   };
@@ -3160,6 +3186,22 @@
   let previewCurrent='top';
   const escape=escapeHtml;
   const previewLabel = (race)=> String(race?.name||'Track TBD');
+  function renderRecordsUpdate() {
+    const list = document.getElementById('records-update-list');
+    if (!list) return;
+    const updates = window.GTO_RECORDS_UPDATE.collect(seasons, trackHistoryName, 6);
+    const latest = enhAllRounds().at(-1);
+    if (latest) document.getElementById('records-update-race').textContent = latest.season.name + ' · R' + (latest.roundIndex + 1) + ' · ' + latest.race.name;
+    list.innerHTML = updates.map(item => {
+      const season = seasons.find(({ id }) => id === item.seasonId);
+      const scheduleIndex = getScheduleRounds(season).findIndex(({ index }) => index === item.round - 1);
+      return '<li class="records-update-card"><p class="eyebrow">' + escapeHtml(item.category) + '</p><h3>' +
+        escapeHtml(item.title) + '</h3><p>' + escapeHtml(item.detail) + '</p><a href="?season=' +
+        encodeURIComponent(item.seasonId) + '&amp;round=' + (scheduleIndex + 1) + '#results">' +
+        escapeHtml(item.season + ' · R' + item.round + ' · ' + item.race) + '</a></li>';
+    }).join('');
+    if (!updates.length) list.innerHTML = '<li class="records-update-card">No top-five updates from this race.</li>';
+  }
   function previewRenderHome(){
     const season=getSeason();
     const finished=getArchiveRounds(season).filter(({index})=>season.drivers.some(d=>+d.results[index]?.position>0));
@@ -3206,7 +3248,7 @@
     for(const [key] of previewPanels)document.getElementById(key).hidden=key!==id;
     for(const el of document.querySelectorAll('#main-content>.snapshot,#main-content>.did-you-know-wrap'))el.hidden=true;
     document.querySelector('#main-content>.scoring').hidden=id!=='standings';
-    document.querySelector('#main-content>.season-picker').hidden=group==='fantasy-league'||group==='track-history'||id==='all-races';
+    document.querySelector('#main-content>.season-picker').hidden=group==='fantasy-league'||group==='track-history'||group==='car-stats'||id==='all-races';
     for(const el of previewNav.querySelectorAll('a')){
       if(el.hash==='#'+group)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');
     }
@@ -3273,6 +3315,7 @@
   renderTrackLeaderboards();
   renderBonusBreakdown(seasons.find(s => s.id === '5'), 'home-bonus-breakdown');
   setupAllRaces();
+  renderRecordsUpdate();
   previewRead();renderRecords();
   window.addEventListener('popstate',previewRead);
   window.addEventListener('hashchange',()=>{const id=location.hash.slice(1)||'top';if(previewPanels.has(id)&&id!==previewCurrent)previewRead();});

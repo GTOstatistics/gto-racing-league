@@ -288,3 +288,13 @@ a:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid #ffc
 .all-races-round { display: inline-block; min-width: 7rem; margin-inline: .4rem .75rem; color: var(--muted); font-size: .875rem; }
 .all-races-name { font-size: 1rem; font-weight: 800; }
 .all-races-result { padding: .5rem 1rem 1rem; }
+
+.gto-records-update { margin: 1.25rem 0; border: 1px solid var(--line); background: var(--card); }
+.records-update-intro { margin: .85rem 1rem; color: var(--muted); }
+.records-update-grid { list-style: none; margin: 0; padding: 0 1rem 1rem; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .8rem; }
+.records-update-card { min-width: 0; display: flex; flex-direction: column; padding: 1rem; border: 1px solid var(--line); background: var(--surface-strong); color: var(--ink); }
+.records-update-card h3 { margin: .4rem 0; font-size: 1.1rem; line-height: 1.3; }
+.records-update-card p:not(.eyebrow) { margin: 0 0 .75rem; color: var(--muted); }
+.records-update-card a { margin-top: auto; font-size: .875rem; font-weight: 700; text-decoration: underline; overflow-wrap: anywhere; }
+@media(max-width:950px){.records-update-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:540px){.records-update-grid{grid-template-columns:1fr}}
