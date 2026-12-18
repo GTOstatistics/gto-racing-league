@@ -1,0 +1,25 @@
+name: Publish finalized GTO Fantasy results
+on:
+  push:
+    branches: [main]
+    paths: [data.js, scripts/fantasy-auto-publish.mjs, .github/workflows/fantasy-auto-publish.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: gto-fantasy-results
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Validate official results and publish Fantasy
+        run: node scripts/fantasy-auto-publish.mjs
+        env:
+          GTO_FANTASY_AUTOMATION_TOKEN: ${{ secrets.GTO_FANTASY_AUTOMATION_TOKEN }}
+          GTO_SUPABASE_PUBLISHABLE_KEY: ${{ vars.GTO_SUPABASE_PUBLISHABLE_KEY }}
