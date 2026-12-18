@@ -23,8 +23,8 @@
     pointsSystem: document.querySelector('#points-system'),
   };
   const number = new Intl.NumberFormat('en-US');
-  const sortDefaults = { championshipPosition: 'asc', name: 'asc', points: 'desc', invertPoints: 'desc', wins: 'desc', podiums: 'desc', poles: 'desc', fastestLaps: 'desc', completed: 'desc', avgFinish: 'asc', avgQualifying: 'asc', lapsLed: 'desc', lapsLedPercentage: 'desc' };
-  const sortLabels = { championshipPosition: 'championship position', name: 'driver', points: 'points', invertPoints: 'invert points', wins: 'wins', podiums: 'podiums', poles: 'pole positions', fastestLaps: 'fastest laps', completed: 'starts', avgFinish: 'average finish', avgQualifying: 'average qualifying position', lapsLed: 'laps led', lapsLedPercentage: 'laps led percentage' };
+  const sortDefaults = { championshipPosition: 'asc', name: 'asc', points: 'desc', totalBonusPoints: 'desc', invertPoints: 'desc', wins: 'desc', podiums: 'desc', poles: 'desc', fastestLaps: 'desc', completed: 'desc', avgFinish: 'asc', avgQualifying: 'asc', lapsLed: 'desc', lapsLedPercentage: 'desc' };
+  const sortLabels = { championshipPosition: 'championship position', name: 'driver', points: 'points', totalBonusPoints: 'total bonus points', invertPoints: 'invert points', wins: 'wins', podiums: 'podiums', poles: 'pole positions', fastestLaps: 'fastest laps', completed: 'starts', avgFinish: 'average finish', avgQualifying: 'average qualifying position', lapsLed: 'laps led', lapsLedPercentage: 'laps led percentage' };
   const escapeHtml = (value) => String(value).replace(/[&<>'"]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[character]));
   const position = (value) => value === null || value === undefined ? '—' : `P${value}`;
   const average = (value) => value === null || value === undefined ? '—' : value.toFixed(1);
@@ -100,7 +100,7 @@
     const polePoints = entry.pole ? (season.scoring?.pole ?? 1) : 0;
     const invertPoints = hasInversion(entry, season) ? (season.scoring?.invert ?? championshipInvertBonus) : 0;
     const lapsLedPoints = season.scoring && Number(entry.lapsLed) > 0 && Number(entry.lapsLed) === mostLapsLed(season, entry.roundIndex) ? season.scoring.mostLapsLed : 0;
-    return { fastestLapPoints, polePoints, invertPoints, totalBonusPoints: fastestLapPoints + polePoints + invertPoints + lapsLedPoints };
+    return { fastestLapPoints, polePoints, invertPoints, lapsLedPoints, totalBonusPoints: fastestLapPoints + polePoints + invertPoints + lapsLedPoints };
   }
   function getDroppedChampionshipIndexes(entries, dropCount) {
     if (!dropCount) return new Set();
@@ -129,9 +129,10 @@
         fastestLapPoints: totals.fastestLapPoints + entry.fastestLapPoints,
         polePoints: totals.polePoints + entry.polePoints,
         invertPoints: totals.invertPoints + entry.invertPoints,
+        totalBonusPoints: totals.totalBonusPoints + entry.totalBonusPoints,
         points: totals.points + entry.championshipPoints
-      }), { basePoints: 0, fastestLapPoints: 0, polePoints: 0, invertPoints: 0, points: 0 });
-      return { ...driver, ...stats, ...pointTotals, droppedRoundIds, ...getParticipationLapStats(entries) };
+      }), { basePoints: 0, fastestLapPoints: 0, polePoints: 0, invertPoints: 0, totalBonusPoints: 0, points: 0 });
+      return { ...driver, ...stats, ...pointTotals, droppedRoundIds, bonusRounds: credited.filter(entry => entry.totalBonusPoints > 0), ...getParticipationLapStats(entries) };
     }).filter((driver) => driver.completed.length)
       .sort((a, b) => b.points - a.points || b.wins - a.wins || a.avgFinish - b.avgFinish || a.name.localeCompare(b.name))
       .map((driver, index) => ({ ...driver, championshipPosition: index + 1 }));
@@ -778,17 +779,73 @@
   }
   Object.assign(sortDefaults, { positionsGained: 'desc', positionsLost: 'desc', netPositions: 'desc' });
   Object.assign(sortLabels, { positionsGained: 'total positions gained', positionsLost: 'total positions lost', netPositions: 'net positions gained/lost' });
+  function standingsBonusCell(driver) {
+    if (!driver.totalBonusPoints) return '0';
+    const points = number.format(driver.totalBonusPoints);
+    const name = escapeHtml(driver.name);
+    return '<button type="button" class="standings-bonus-button" data-standings-bonus-driver="' + name +
+      '" aria-expanded="false" aria-label="' + name + ': ' + points + (driver.totalBonusPoints === 1 ? ' bonus point' : ' bonus points') + '">' + points + '</button>';
+  }
+  function renderStandingsBonusRow(button, driver, season) {
+    const driverRow = button.closest('tr');
+    const detailRow = document.createElement('tr');
+    detailRow.id = 'standings-bonus-breakdown-row';
+    detailRow.className = 'standings-bonus-breakdown-row';
+    const schedule = getScheduleRounds(season);
+    const list = driver.bonusRounds.map(entry => {
+      const bonuses = [
+        [entry.polePoints, 'Pole'], [entry.fastestLapPoints, 'Fastest lap'],
+        [entry.lapsLedPoints, 'Most laps led'], [entry.invertPoints, 'Inversion']
+      ].filter(([points]) => points > 0).map(([, label]) => label);
+      const round = schedule.findIndex(({ index }) => index === entry.roundIndex) + 1;
+      const label = 'R' + (entry.roundIndex + 1) + ' ' + trackHistoryName(entry.race);
+      const link = '?season=' + encodeURIComponent(season.id) + '&amp;round=' + round + '#results';
+      return '<li><a href="' + link + '">' + escapeHtml(label) + '</a><span> · <strong>' + number.format(entry.totalBonusPoints) +
+        (entry.totalBonusPoints === 1 ? ' point' : ' points') + '</strong> · ' + bonuses.join(', ') + '</span></li>';
+    }).join('');
+    const cell = detailRow.insertCell();
+    cell.colSpan = driverRow.cells.length;
+    cell.innerHTML = '<ul aria-label="Bonus points by race for ' + escapeHtml(driver.name) + '">' + list + '</ul>';
+    driverRow.after(detailRow);
+    button.setAttribute('aria-expanded', 'true');
+    button.setAttribute('aria-controls', detailRow.id);
+  }
+  elements.standings.addEventListener('click', event => {
+    const button = event.target.closest('[data-standings-bonus-driver]');
+    if (!button) return;
+    const old = elements.standings.querySelector('[data-standings-bonus-driver][aria-expanded="true"]');
+    old?.setAttribute('aria-expanded', 'false');
+    old?.removeAttribute('aria-controls');
+    elements.standings.querySelector('.standings-bonus-breakdown-row')?.remove();
+    state.expandedStandingsBonus = null;
+    if (old === button) return;
+    const season = getSeason();
+    const driver = state.standingsBonusDrivers?.get(button.dataset.standingsBonusDriver);
+    if (!driver?.bonusRounds.length) return;
+    state.expandedStandingsBonus = { seasonId: season.id, driver: driver.name };
+    renderStandingsBonusRow(button, driver, season);
+  });
   function renderStandings(standings) {
     const showInvertPoints = Number(getSeason().id) >= 4;
     elements.standingsHeaders.innerHTML = '<tr>' +
-      enhStandingsHeader('Pos', 'championshipPosition') + enhStandingsHeader('Driver', 'name') + enhStandingsHeader('Points', 'points') +
+      enhStandingsHeader('Pos', 'championshipPosition') + enhStandingsHeader('Driver', 'name') + enhStandingsHeader('Points', 'points') + enhStandingsHeader('Total bonus points', 'totalBonusPoints') +
       enhStandingsHeader('Avg. finish', 'avgFinish') + enhStandingsHeader('Avg. qualifying', 'avgQualifying') + enhStandingsHeader('Laps led', 'lapsLed') +
       enhStandingsHeader('Wins', 'wins') + enhStandingsHeader('Podiums', 'podiums') + enhStandingsHeader('Pole positions', 'poles') +
       enhStandingsHeader('Fastest laps', 'fastestLaps') + (showInvertPoints ? enhStandingsHeader('Invert points', 'invertPoints') : '') +
       enhStandingsHeader('Starts', 'completed') + enhStandingsHeader('Laps led %', 'lapsLedPercentage') +
       enhStandingsHeader('Positions gained', 'positionsGained') + enhStandingsHeader('Positions lost', 'positionsLost') + enhStandingsHeader('Net positions', 'netPositions') + '</tr>';
     const sorted = sortStandings(standings); const leaderPoints = standings[0]?.points || 1;
-    elements.standings.innerHTML = sorted.map((driver) => '<tr><td class="standing-rank ' + (driver.championshipPosition <= 3 ? 'top-three' : '') + '">' + String(driver.championshipPosition).padStart(2, '0') + '</td><td class="driver-name">' + driverLink(driver.name) + '</td><td><div class="points-value">' + number.format(driver.points) + ' <span class="points-track" aria-hidden="true"><span class="points-fill" style="width:' + (driver.points / leaderPoints * 100) + '%"></span></span></div></td><td>' + average(driver.avgFinish) + '</td><td>' + average(driver.avgQualifying) + '</td><td>' + (driver.lapsLed || '<span class="zero">—</span>') + '</td><td>' + (driver.wins || '<span class="zero">—</span>') + '</td><td>' + (driver.podiums || '<span class="zero">—</span>') + '</td><td>' + (driver.poles || '<span class="zero">—</span>') + '</td><td>' + (driver.fastestLaps || '<span class="zero">—</span>') + '</td>' + (showInvertPoints ? '<td>' + (driver.invertPoints || '—') + '</td>' : '') + '<td>' + driver.completed.length + '</td><td class="lap-led-percent">' + (driver.lapsLedPercentage === null ? '—' : driver.lapsLedPercentage.toFixed(1) + '%') + '</td><td class="movement-positive">' + driver.positionsGained + '</td><td class="movement-negative">' + driver.positionsLost + '</td><td class="' + (driver.netPositions > 0 ? 'movement-positive' : driver.netPositions < 0 ? 'movement-negative' : '') + '">' + enhChange(driver.netPositions) + '</td></tr>').join('');
+    elements.standings.innerHTML = sorted.map((driver) => '<tr><td class="standing-rank ' + (driver.championshipPosition <= 3 ? 'top-three' : '') + '">' + String(driver.championshipPosition).padStart(2, '0') + '</td><td class="driver-name">' + driverLink(driver.name) + '</td><td><div class="points-value">' + number.format(driver.points) + ' <span class="points-track" aria-hidden="true"><span class="points-fill" style="width:' + (driver.points / leaderPoints * 100) + '%"></span></span></div></td><td>' + standingsBonusCell(driver) + '</td><td>' + average(driver.avgFinish) + '</td><td>' + average(driver.avgQualifying) + '</td><td>' + (driver.lapsLed || '<span class="zero">—</span>') + '</td><td>' + (driver.wins || '<span class="zero">—</span>') + '</td><td>' + (driver.podiums || '<span class="zero">—</span>') + '</td><td>' + (driver.poles || '<span class="zero">—</span>') + '</td><td>' + (driver.fastestLaps || '<span class="zero">—</span>') + '</td>' + (showInvertPoints ? '<td>' + (driver.invertPoints || '—') + '</td>' : '') + '<td>' + driver.completed.length + '</td><td class="lap-led-percent">' + (driver.lapsLedPercentage === null ? '—' : driver.lapsLedPercentage.toFixed(1) + '%') + '</td><td class="movement-positive">' + driver.positionsGained + '</td><td class="movement-negative">' + driver.positionsLost + '</td><td class="' + (driver.netPositions > 0 ? 'movement-positive' : driver.netPositions < 0 ? 'movement-negative' : '') + '">' + enhChange(driver.netPositions) + '</td></tr>').join('');
+    state.standingsBonusDrivers = new Map(standings.map(driver => [driver.name, driver]));
+    const selected = state.expandedStandingsBonus;
+    const season = getSeason();
+    if (selected?.seasonId === season.id) {
+      const driver = state.standingsBonusDrivers.get(selected.driver);
+      const button = [...elements.standings.querySelectorAll('[data-standings-bonus-driver]')]
+        .find(control => control.dataset.standingsBonusDriver === selected.driver);
+      if (driver?.bonusRounds.length && button) renderStandingsBonusRow(button, driver, season);
+      else state.expandedStandingsBonus = null;
+    } else state.expandedStandingsBonus = null;
     renderSortControls(); enhRenderProgression();
   }
 

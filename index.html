@@ -26,7 +26,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=gto-logo-2026" />
 
   <link rel="manifest" href="site.webmanifest?v=gto-logo-2026" />
-  <link rel="stylesheet" href="styles.css?v=gto-records-options-1" />
+  <link rel="stylesheet" href="styles.css?v=gto-standings-bonus-inline" />
   <link rel="stylesheet" href="preview.css?v=gto-records-update-1">
   <script id="gto-ios-home-screen-detection">
     (() => {
@@ -127,7 +127,7 @@
             <p class="eyebrow">Race to the flag</p>
             <h2 id="standings-title">Championship standings</h2>
           </div>
-          <p class="section-note">Click any column heading to sort. Select a driver name to open their full series profile.</p>
+          <p class="section-note">Click any column heading to sort. Select a driver to open their profile. Select a bonus total to expand its race breakdown. Podium bonuses are excluded.</p>
         </div>
         <div id="standings-view-controls" class="standings-view-controls" aria-live="polite"></div>
         <div class="table-shell">
@@ -138,6 +138,7 @@
                 <th scope="col"><button class="sort-button" type="button" data-sort-key="championshipPosition" aria-pressed="true">Pos <span class="sort-icon" aria-hidden="true">↑</span></button></th>
                 <th scope="col"><button class="sort-button" type="button" data-sort-key="name" aria-pressed="false">Driver <span class="sort-icon" aria-hidden="true">↕</span></button></th>
                 <th scope="col"><button class="sort-button" type="button" data-sort-key="points" aria-pressed="false">Points <span class="sort-icon" aria-hidden="true">↕</span></button></th>
+                <th scope="col"><button class="sort-button" type="button" data-sort-key="totalBonusPoints" aria-pressed="false">Total bonus points <span class="sort-icon" aria-hidden="true">↕</span></button></th>
                 <th scope="col"><button class="sort-button" type="button" data-sort-key="wins" aria-pressed="false">Wins <span class="sort-icon" aria-hidden="true">↕</span></button></th>
                 <th scope="col"><button class="sort-button" type="button" data-sort-key="podiums" aria-pressed="false">Podiums <span class="sort-icon" aria-hidden="true">↕</span></button></th>
                 <th scope="col"><button class="sort-button" type="button" data-sort-key="poles" aria-pressed="false">Pole positions <span class="sort-icon" aria-hidden="true">↕</span></button></th>
@@ -348,7 +349,7 @@
 <script src="data.js?v=gto-season5-daytona-results"></script>
   <script src="track-leaderboards.js?v=3"></script>
   <script src="records-update.js?v=2"></script>
-  <script src="app.js?v=gto-records-car-stats-1"></script>
+  <script src="app.js?v=gto-standings-bonus-inline"></script>
   <script src="table-fit.js?v=championship-progression"></script>
   <script src="fantasy.js?v=gto-season5-driver-pool"></script>
   </body>

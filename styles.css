@@ -935,3 +935,19 @@ tbody tr:hover { background: var(--surface-soft); }
   }
   #records .position-tabs:not([hidden]) { grid-column: 1 / -1; }
 }
+
+/* Race-by-race bonus breakdown from individual standings. */
+.standings-bonus-button {
+  background: var(--surface-strong); color: var(--ink); border: 1px solid var(--line);
+  font: inherit; font-weight: 800; min-width: 2.2em; min-height: 2em; cursor: pointer;
+  text-decoration: underline; text-underline-offset: .17em; border-radius: .25rem;
+}
+#standings-body .standings-bonus-breakdown-row td {
+  background: var(--surface-strong); color: var(--ink); text-align: left;
+  padding: .55rem 1rem .55rem 2.25rem; white-space: normal;
+}
+.standings-bonus-breakdown-row ul { margin: 0; padding: 0; list-style: none; max-width: 42rem; }
+.standings-bonus-breakdown-row li { padding: .3rem 0; color: var(--muted); }
+.standings-bonus-breakdown-row li a, .standings-bonus-breakdown-row li strong { color: var(--ink); font-weight: 700; }
+.standings-bonus-breakdown-row li a { text-decoration: underline; overflow-wrap: anywhere; }
+.standings-bonus-button[aria-expanded="true"] { border-color: var(--accent); }
