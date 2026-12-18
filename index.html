@@ -27,7 +27,7 @@
 
   <link rel="manifest" href="site.webmanifest?v=gto-logo-2026" />
   <link rel="stylesheet" href="styles.css?v=gto-redesign-1" />
-  <link rel="stylesheet" href="preview.css?v=gto-season5-home-guide">
+  <link rel="stylesheet" href="preview.css?v=gto-public-race-archive">
   <script id="gto-ios-home-screen-detection">
     (() => {
       // Safari's installed-app flag also handles launches that don't expose the CSS display mode.
@@ -311,6 +311,14 @@
         <div id="race-cards" class="race-grid"></div>
       </section>
 
+      <section id="all-races" class="section-wrap section-block" aria-labelledby="all-races-title" hidden>
+        <div class="section-heading">
+          <div><p class="eyebrow">Race archive</p><h2 id="all-races-title">All Races</h2></div>
+          <p class="section-note" id="all-races-count">Completed races, newest first.</p>
+        </div>
+        <div id="all-races-list" class="all-races-list"></div>
+      </section>
+
       <section class="section-wrap scoring" aria-labelledby="scoring-title">
         <div class="scoring-intro">
           <p id="scoring-season-label" class="eyebrow">Points system</p>
@@ -334,7 +342,7 @@
 
 <script src="data.js?v=gto-season5-daytona-results"></script>
   <script src="track-leaderboards.js?v=3"></script>
-  <script src="app.js?v=gto-season5-daytona-results"></script>
+  <script src="app.js?v=gto-public-race-archive"></script>
   <script src="table-fit.js?v=championship-progression"></script>
   <script src="fantasy.js?v=gto-season5-driver-pool"></script>
   </body>

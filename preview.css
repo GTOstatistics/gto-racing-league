@@ -268,3 +268,23 @@ a:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid #ffc
 .gto-social-card:hover,.gto-social-card:focus-visible{background:var(--surface-soft)}
 .gto-social-card:hover strong,.gto-social-card:focus-visible strong{text-decoration:underline}
 .gto-social-card:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+
+/* Track History: full results in the selected circuit, not a section jump. */
+.track-race-archive .panel-title { flex-wrap: wrap; gap: 0.85rem; }
+.track-race-archive #track-archive-results { display: grid; gap: 1.1rem; }
+.track-race-result { min-width: 0; border: 1px solid var(--line); background: var(--card); }
+.track-race-result header { padding: 0.75rem 1rem; background: var(--surface-strong); }
+.track-race-result header h4 { margin: 0.25rem 0 0; font-size: 1rem; }
+.track-race-result .profile-table { width: 100%; min-width: 0; font-variant-numeric: tabular-nums; }
+.track-race-result .profile-table th[scope="row"] { background: none; color: var(--ink); font-size: inherit; text-transform: none; letter-spacing: normal; }
+.track-race-result .profile-table td, .track-race-result .profile-table th { white-space: normal; }
+
+/* A race is a single scan-friendly line until expanded. */
+.all-races-list { border: 1px solid var(--line); background: var(--card); }
+.all-races-entry + .all-races-entry { border-top: 1px solid var(--line); }
+.all-races-entry summary { padding: 0.65rem 0.9rem; cursor: pointer; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.all-races-entry summary:hover, .all-races-entry[open] summary { background: var(--surface-tint); }
+.all-races-entry summary:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.all-races-round { display: inline-block; min-width: 7rem; margin-inline: .4rem .75rem; color: var(--muted); font-size: .875rem; }
+.all-races-name { font-size: 1rem; font-weight: 800; }
+.all-races-result { padding: .5rem 1rem 1rem; }

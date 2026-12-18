@@ -1466,6 +1466,96 @@
       return comparison * (state.trackSortDirection === 'asc' ? 1 : -1) || a.driver.localeCompare(b.driver);
     });
   }
+  function trackArchiveSeasons(rounds) {
+    return [...new Map(rounds.map(({ season }) => [season.id, season])).values()].reverse();
+  }
+  function inlineRaceTimeSort(result) {
+    const value = result.raceTimeGap;
+    if (typeof value !== 'string' || !/^\+?(?:\d+:)*\d+(?:\.\d+)?$/.test(value)) return null;
+    if (result.position === 1 && !value.startsWith('+')) return 0;
+    return value.replace(/^\+/, '').split(':').reduce((seconds, part) => seconds * 60 + Number(part), 0);
+  }
+  function inlineRaceSortHeader([label, key, firstDirection], index) {
+    const active = index === 0;
+    return '<th scope="col"' + (active ? ' aria-sort="ascending"' : '') + '><button type="button" class="sort-button"' +
+      ' data-inline-race-sort="' + index + '" data-sort-type="' + key + '" data-sort-default="' + firstDirection + '">' +
+      label + ' <span class="sort-icon" aria-hidden="true">' + (active ? '↑' : '↕') + '</span></button></th>';
+  }
+  function sortInlineRaceTable(button) {
+    const table = button.closest('table');
+    const header = button.closest('th');
+    const index = Number(button.dataset.inlineRaceSort);
+    const direction = header.hasAttribute('aria-sort')
+      ? (header.getAttribute('aria-sort') === 'ascending' ? 'descending' : 'ascending') : button.dataset.sortDefault;
+    const body = table.tBodies[0];
+    const text = button.dataset.sortType === 'text';
+    const rows = Array.from(body.rows).sort((left, right) => {
+      const a = left.cells[index].dataset.sortValue;
+      const b = right.cells[index].dataset.sortValue;
+      const tie = Number(left.dataset.finishOrder) - Number(right.dataset.finishOrder);
+      if (a === '' || b === '') return a === b ? tie : a === '' ? 1 : -1;
+      const comparison = text ? a.localeCompare(b, undefined, { sensitivity: 'base' }) : Number(a) - Number(b);
+      return (direction === 'ascending' ? comparison : -comparison) || tie;
+    });
+    table.querySelectorAll('thead th[aria-sort]').forEach(th => th.removeAttribute('aria-sort'));
+    header.setAttribute('aria-sort', direction);
+    table.querySelectorAll('thead .sort-icon').forEach(icon => {
+      icon.textContent = icon.closest('th') === header ? (direction === 'ascending' ? '↑' : '↓') : '↕';
+    });
+    body.append(...rows);
+  }
+  function renderInlineTrackRounds(rounds, selectedSeason) {
+    const shown = rounds.filter(({ season }) => selectedSeason === 'all' || season.id === selectedSeason)
+      .sort((a, b) => b.seasonIndex - a.seasonIndex || a.roundIndex - b.roundIndex);
+    return shown.map(({ season, race, roundIndex }) => {
+      const results = season.drivers.map(({ name, results }) => ({ name, result: results[roundIndex] || {} }))
+        .filter(({ result }) => enhResultHasFinish(result) || enhResultHasQualifying(result))
+        .sort((a, b) => (a.result.position ?? Infinity) - (b.result.position ?? Infinity) ||
+          (a.result.qualifyingPosition ?? Infinity) - (b.result.qualifyingPosition ?? Infinity) || a.name.localeCompare(b.name));
+      const showTime = results.some(({ result }) => result.raceTimeGap);
+      const power = new Map(getRacePowerRankings(season, { race, index: roundIndex }).map(row => [row.name, row.overall]));
+      const headers = [
+        ['Finish', 'numeric', 'ascending'], ['Driver', 'text', 'ascending'], ['Qualifying', 'numeric', 'ascending'],
+        ['Laps led', 'numeric', 'descending'], ['Points', 'numeric', 'descending'], ['Power Ranking', 'numeric', 'descending'],
+        ...(showTime ? [['Time / gap to leader', 'numeric', 'ascending']] : [])
+      ];
+      const rowCell = (value, display, rowHeader = false) => {
+        const tag = rowHeader ? 'th' : 'td';
+        return '<' + tag + (rowHeader ? ' scope="row"' : '') + ' data-sort-value="' +
+          escapeHtml(value ?? '') + '">' + display + '</' + tag + '>';
+      };
+      const rows = results.map(({ name, result }, order) => {
+        const entry = { ...result, roundIndex };
+        const badges = (result.pole ? '<span class="result-badge pole-badge">Pole</span>' : '') +
+          (result.fastestLap ? '<span class="result-badge fl-badge">FL</span>' : '') +
+          (hasInversion(entry, season) ? '<span class="result-badge invert-badge">Invert</span>' : '');
+        const points = enhResultHasFinish(result) ? (season.scoring ? raceChampionshipPoints(entry, season) : result.points) : null;
+        const score = power.get(name);
+        return '<tr data-finish-order="' + order + '">' + rowCell(result.position, position(result.position)) +
+          rowCell(name, escapeHtml(name) + badges, true) + rowCell(result.qualifyingPosition, position(result.qualifyingPosition)) +
+          rowCell(result.lapsLed, result.lapsLed ?? '—') + rowCell(points, points ?? '—') + rowCell(Number.isFinite(score) ? score : null, powerScore(score)) +
+          (showTime ? rowCell(inlineRaceTimeSort(result), escapeHtml(result.raceTimeGap ?? '—')) : '') + '</tr>';
+      }).join('');
+      const title = season.name + ' · Round ' + (roundIndex + 1) + ' · ' + race.name;
+      const laps = getRoundLaps(race);
+      return '<article class="track-race-result"><header><p class="eyebrow">' + escapeHtml(season.name) +
+        ' · Round ' + (roundIndex + 1) + (laps ? ' · ' + laps + ' laps' : '') + '</p><h4>' + escapeHtml(race.name) +
+        '</h4></header><div class="mini-table-shell"><table class="profile-table" aria-label="' + escapeHtml(title) +
+        '"><thead><tr>' + headers.map(inlineRaceSortHeader).join('') +
+        '</tr></thead><tbody>' + rows + '</tbody></table></div></article>';
+    }).join('') || '<p>No races recorded for this season at this track.</p>';
+  }
+  function renderTrackRaceArchive(rounds, track) {
+    const seasonOptions = trackArchiveSeasons(rounds);
+    if (!seasonOptions.some(({ id }) => id === state.trackArchiveSeason)) state.trackArchiveSeason = 'all';
+    return '<section class="track-events track-race-archive" aria-labelledby="track-race-results-title"><div class="panel-title"><div>' +
+      '<p class="eyebrow">Race archive</p><h3 id="track-race-results-title">Race results at ' + escapeHtml(track) +
+      '</h3></div><label class="track-picker">Season<select data-track-archive-season aria-controls="track-archive-results">' +
+      '<option value="all">All seasons</option>' +
+      seasonOptions.map(({ id, name }) => '<option value="' + escapeHtml(id) + '"' +
+        (id === state.trackArchiveSeason ? ' selected' : '') + '>' + escapeHtml(name) + '</option>').join('') +
+      '</select></label></div><div id="track-archive-results">' + renderInlineTrackRounds(rounds, state.trackArchiveSeason) + '</div></section>';
+  }
   function renderTrackHistory() {
     if (!elements.trackHistoryControls || !elements.trackHistoryContent) return;
     const tracks = trackArchive.trackRows.map(row=>row.name).sort((a,b)=>a.localeCompare(b));
@@ -1496,10 +1586,7 @@
       stat('Best average qualifying', bestQualifying ? driverLink(bestQualifying.driver, 'record-driver-link') + ' · ' + average(bestQualifying.avgQualifying) : '—') +
       stat('Different winners', new Set(winners.map((winner) => winner.name)).size) +
       stat('Winner average start', winningStarts.length ? average(winningStarts.reduce((sum, value) => sum + value, 0) / winningStarts.length) : '—') +
-      '</div></section><section class="track-events"><div class="panel-title"><div><p class="eyebrow">Race archive</p><h3>Every GTO race at ' + escapeHtml(state.selectedTrack) + '</h3></div><p>Tap a race to open its complete results.</p></div><div class="track-event-list">' + rounds.map((round) => {
-        const winner = round.season.drivers.find((driver) => driver.results[round.roundIndex]?.position === 1);
-        return '<button type="button" class="track-event" data-track-season-index="' + round.seasonIndex + '" data-track-round-index="' + getArchiveRounds(round.season).findIndex((item) => item.index === round.roundIndex) + '"><span>' + escapeHtml(round.season.name) + ' · R' + (round.roundIndex + 1) + '</span><strong>' + escapeHtml(round.race.name) + '</strong><small>Winner: ' + (winner ? escapeHtml(winner.name) : 'No result') + '</small></button>';
-      }).join('') + '</div></section><section class="profile-panel"><div class="panel-title"><div><p class="eyebrow">Track standings</p><h3>Driver history at ' + escapeHtml(state.selectedTrack) + '</h3></div><p>Click a column heading to sort. Classified results only.</p></div><div class="mini-table-shell"><table class="profile-table"><thead><tr>' + trackSortHeader('Driver', 'driver') + trackSortHeader('Starts', 'starts') + trackSortHeader('Wins', 'wins') + trackSortHeader('Podiums', 'podiums') + trackSortHeader('Poles', 'poles') + trackSortHeader('Fastest laps', 'fastestLaps') + trackSortHeader('Laps led', 'lapsLed') + trackSortHeader('Avg. finish', 'avgFinish') + trackSortHeader('Avg. qualifying', 'avgQualifying') + '</tr></thead><tbody>' + sortedDriverRows.map((row) => '<tr><td>' + driverLink(row.driver, 'record-driver-link') + '</td><td>' + row.starts + '</td><td>' + (row.wins || '—') + '</td><td>' + (row.podiums || '—') + '</td><td>' + (row.poles || '—') + '</td><td>' + (row.fastestLaps || '—') + '</td><td>' + (row.lapsLed || '—') + '</td><td>' + average(row.avgFinish) + '</td><td>' + average(row.avgQualifying) + '</td></tr>').join('') + '</tbody></table></div></section>';
+      '</div></section><section class="profile-panel"><div class="panel-title"><div><p class="eyebrow">Track standings</p><h3>Driver history at ' + escapeHtml(state.selectedTrack) + '</h3></div><p>Click a column heading to sort. Classified results only.</p></div><div class="mini-table-shell"><table class="profile-table"><thead><tr>' + trackSortHeader('Driver', 'driver') + trackSortHeader('Starts', 'starts') + trackSortHeader('Wins', 'wins') + trackSortHeader('Podiums', 'podiums') + trackSortHeader('Poles', 'poles') + trackSortHeader('Fastest laps', 'fastestLaps') + trackSortHeader('Laps led', 'lapsLed') + trackSortHeader('Avg. finish', 'avgFinish') + trackSortHeader('Avg. qualifying', 'avgQualifying') + '</tr></thead><tbody>' + sortedDriverRows.map((row) => '<tr><td>' + driverLink(row.driver, 'record-driver-link') + '</td><td>' + row.starts + '</td><td>' + (row.wins || '—') + '</td><td>' + (row.podiums || '—') + '</td><td>' + (row.poles || '—') + '</td><td>' + (row.fastestLaps || '—') + '</td><td>' + (row.lapsLed || '—') + '</td><td>' + average(row.avgFinish) + '</td><td>' + average(row.avgQualifying) + '</td></tr>').join('') + '</tbody></table></div></section>' + renderTrackRaceArchive(rounds, state.selectedTrack);
   }
   function enhFacts() {
     const career = getCareerDrivers(); const allEntries = enhAllEntries(); const allRounds = enhAllRounds();
@@ -1955,8 +2042,13 @@
     elements.trackHistoryContent.addEventListener('click', (event) => {
       const sort = event.target.closest('[data-track-sort-key]');
       if (sort) { const key = sort.dataset.trackSortKey; if (state.trackSortKey === key) state.trackSortDirection = state.trackSortDirection === 'asc' ? 'desc' : 'asc'; else { state.trackSortKey = key; state.trackSortDirection = trackSortDefaults[key]; } renderTrackHistory(); return; }
-      const race = event.target.closest('[data-track-season-index]'); if (!race) return;
-      selectPreviewSeason(Number(race.dataset.trackSeasonIndex)); state.roundIndex = Number(race.dataset.trackRoundIndex); renderSeason(); previewGo('results');
+    });
+    elements.trackHistoryContent.addEventListener('change', (event) => {
+      if (!event.target.matches('[data-track-archive-season]')) return;
+      state.trackArchiveSeason = event.target.value;
+      const results = elements.trackHistoryContent.querySelector('#track-archive-results');
+      results.innerHTML = renderInlineTrackRounds(enhTrackRows(state.selectedTrack), state.trackArchiveSeason);
+      enhDecorateCrownJewelNames(results);
     });
     elements.didYouKnow.addEventListener('click', (event) => { if (event.target.closest('[data-next-fact]')) { renderDidYouKnow(); restartDidYouKnowTimer(); } });
     const backButton = elements.backToTop;
@@ -2050,7 +2142,7 @@
     elements.records.insertAdjacentHTML('afterbegin', '<div class="track-history-controls special-record-filter"><label class="track-picker">Choose record<select data-special-record-filter><option value="all"' + (state.specialRecordFilter === 'all' ? ' selected' : '') + '>All records</option>' + titles.map((title) => '<option value="' + escapeHtml(title) + '"' + (title === state.specialRecordFilter ? ' selected' : '') + '>' + escapeHtml(title) + '</option>').join('') + '</select></label></div>');
   };
   function enhDecorateCrownJewelNames(container) {
-    container?.querySelectorAll('h3, .profile-jump-link, .track-event strong').forEach((element) => {
+    container?.querySelectorAll('h3, .profile-jump-link, .track-race-result h4').forEach((element) => {
       element.classList.toggle('crown-jewel-name', enhIsCrownJewelRace(element.textContent));
       if (enhIsCrownJewelRace(element.textContent)) element.title = 'Crown Jewel race';
     });
@@ -3053,7 +3145,7 @@
   const previewGroups={
     top:[['top','Home']],
     standings:[['standings','Standings']],
-    results:[['results','Results'],['schedule','Schedule']],
+    results:[['results','Results'],['schedule','Schedule'],['all-races','All Races']],
     'track-history':[['track-history','Track History']],
     'driver-profile':[['driver-profile','Profiles'],['comparison','Compare']],
     teams:[['teams','Teams']],
@@ -3085,13 +3177,36 @@
     const upcoming=next?card('Next race','Round '+(next.index+1),'<div class="preview-card-row">'+escape(previewLabel(next.race))+'</div><p>Time TBD</p><a href="#schedule">Full season schedule</a>'):'';
     previewHome.innerHTML=upcoming+results+championship+(!last?card('Results','Not posted','<p>Race results and championship standings will appear once rounds are recorded.</p><a href="#results">Open Race Center</a>'):'');
   }
+  function setupAllRaces() {
+    const list = document.getElementById('all-races-list');
+    const rounds = enhAllRounds()
+      .filter(({ season, roundIndex }) => season.drivers.some(({ results }) => enhResultHasFinish(results[roundIndex])))
+      .sort((a, b) => b.seasonIndex - a.seasonIndex || b.roundIndex - a.roundIndex);
+    document.getElementById('all-races-count').textContent = rounds.length +
+      ' completed ' + (rounds.length === 1 ? 'race' : 'races') + ' · Newest first';
+    list.innerHTML = rounds.map(({ season, race, roundIndex }, index) =>
+      '<details class="all-races-entry" data-archive-index="' + index + '"><summary>' +
+      '<span class="all-races-round">' + escapeHtml(season.name) + ' · R' + (roundIndex + 1) + '</span> ' +
+      '<span class="all-races-name">' + escapeHtml(race.name) + '</span></summary>' +
+      '<div class="all-races-result"></div></details>'
+    ).join('') || '<p>No completed races have been recorded.</p>';
+    list.addEventListener('toggle', (event) => {
+      const details = event.target;
+      if (!details.matches('details[data-archive-index]') || !details.open) return;
+      const content = details.querySelector('.all-races-result');
+      const round = rounds[Number(details.dataset.archiveIndex)];
+      if (!round || content.firstElementChild) return;
+      content.innerHTML = renderInlineTrackRounds([round], 'all');
+      enhDecorateCrownJewelNames(content);
+    }, true);
+  }
   function previewShow(id){
     previewCurrent=id=previewPanels.has(id)?id:'top';
     const group=previewPanels.get(id);
     for(const [key] of previewPanels)document.getElementById(key).hidden=key!==id;
     for(const el of document.querySelectorAll('#main-content>.snapshot,#main-content>.did-you-know-wrap'))el.hidden=true;
     document.querySelector('#main-content>.scoring').hidden=id!=='standings';
-    document.querySelector('#main-content>.season-picker').hidden=group==='fantasy-league'||group==='track-history';
+    document.querySelector('#main-content>.season-picker').hidden=group==='fantasy-league'||group==='track-history'||id==='all-races';
     for(const el of previewNav.querySelectorAll('a')){
       if(el.hash==='#'+group)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');
     }
@@ -3157,12 +3272,15 @@
   trackArchive=window.GTO_TRACK_STATS.withOverall(trackArchive,getRacePowerRankings,getParticipationFactor);
   renderTrackLeaderboards();
   renderBonusBreakdown(seasons.find(s => s.id === '5'), 'home-bonus-breakdown');
+  setupAllRaces();
   previewRead();renderRecords();
   window.addEventListener('popstate',previewRead);
   window.addEventListener('hashchange',()=>{const id=location.hash.slice(1)||'top';if(previewPanels.has(id)&&id!==previewCurrent)previewRead();});
   elements.tabs.addEventListener('click',event=>{if(event.target.closest('[data-season-index]'))previewSave(previewCurrent);});
   elements.roundSelect.addEventListener('change',()=>{if(previewCurrent==='results')previewSave('results');});
   document.addEventListener('click',event=>{
+    const inlineSort = event.target.closest('[data-inline-race-sort]');
+    if (inlineSort) { sortInlineRaceTable(inlineSort); return; }
     const a=event.target.closest('a[href^="#"]');
     if(!a||event.defaultPrevented||event.metaKey||event.ctrlKey||event.altKey||event.shiftKey)return;
     const id=a.hash.slice(1);
