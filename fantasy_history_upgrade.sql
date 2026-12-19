@@ -167,7 +167,8 @@ begin
       select distinct on (metric.tier) metric.tier, metric.driver_name, metric.actual_fantasy_points
       from public.fantasy_driver_round_metrics metric
       where metric.round_id = requested_round
-        and not (metric.driver_name = any(coalesce(prior_drivers, '{}'::text[])))
+        and (not coalesce((select consecutive_driver_restriction from public.fantasy_settings where id),true)
+          or not (metric.driver_name = any(coalesce(prior_drivers, '{}'::text[]))))
       order by metric.tier, metric.actual_fantasy_points desc, metric.selection_count asc, metric.driver_name
     )
     select coalesce(jsonb_agg(jsonb_build_object('tier', tier, 'driver_name', driver_name, 'fantasy_points', actual_fantasy_points) order by tier), '[]'::jsonb),
@@ -178,7 +179,7 @@ begin
       round_id, player_id, actual_score, eligible_perfect_lineup, eligible_perfect_score, lineup_efficiency
     ) values (
       requested_round, player_record.player_id, player_record.raw_score, eligible_lineup, eligible_score,
-      case when eligible_score > 0 then least(100, round(player_record.raw_score::numeric * 100 / eligible_score, 3)) else null end
+      case when eligible_score > 0 and jsonb_array_length(eligible_lineup) = 3 then least(100, round(player_record.raw_score::numeric * 100 / eligible_score, 3)) else null end
     );
   end loop;
 
@@ -338,155 +339,25 @@ begin
   return jsonb_build_object('season_id', requested_season, 'scheduled_rounds', requested_scheduled_rounds);
 end $$;
 
-create or replace function public.fantasy_public_round_detail(requested_round uuid)
-returns jsonb language plpgsql security definer set search_path = public as $$
-declare round_record public.fantasy_rounds%rowtype; visibility boolean;
-begin
-  select * into round_record from public.fantasy_rounds where id = requested_round;
-  if round_record.id is null then return null; end if;
-  visibility := round_record.status = 'scored' or (round_record.locks_at is not null and now() >= round_record.locks_at);
-  return jsonb_build_object(
-    'round_id', round_record.id,
-    'season_id', round_record.season_id,
-    'race_index', round_record.race_index,
-    'race_name', round_record.race_name,
-    'status', round_record.status,
-    'pick_popularity_available', visibility,
-    'pick_popularity', case when visibility then coalesce((
-      select jsonb_agg(jsonb_build_object('driver_name', metric.driver_name, 'tier', metric.tier,
-        'selection_count', metric.selection_count, 'selection_percentage', metric.selection_percentage)
-        order by metric.tier, metric.selection_count desc, metric.driver_name)
-      from public.fantasy_driver_round_metrics metric where metric.round_id = requested_round
-    ), '[]'::jsonb) else '[]'::jsonb end,
-    'insights', coalesce((select jsonb_build_object('overall_perfect_lineup', insight.overall_perfect_lineup,
-      'overall_perfect_score', insight.overall_perfect_score, 'awards', insight.awards)
-      from public.fantasy_round_insights insight where insight.round_id = requested_round), '{}'::jsonb),
-    'results', case when round_record.status = 'scored' then public.fantasy_public_week_results(requested_round) else '[]'::jsonb end
-  );
-end $$;
 
 -- Complete, shared record calculation. Average-based driver records require
 -- at least three actual Fantasy selections; no placeholder history is created.
-create or replace function public.fantasy_public_records()
-returns jsonb language sql stable security definer set search_path = public as $$
-  with setting as (select season_drops from public.fantasy_settings where id),
-  scored as (
-    select score.player_id, round.season_id, round.race_index, score.round_id, score.raw_score,
-      score.weekly_rank, score.championship_points, metric.lineup_efficiency,
-      row_number() over(partition by score.player_id, round.season_id order by score.championship_points, round.race_index) as drop_order
-    from public.fantasy_week_scores score
-    join public.fantasy_rounds round on round.id = score.round_id and round.status = 'scored'
-    left join public.fantasy_player_round_metrics metric on metric.round_id = score.round_id and metric.player_id = score.player_id
-  ),
-  season_totals as (
-    select player_id, season_id,
-      sum(championship_points) filter(where drop_order > (select season_drops from setting)) as counting_points,
-      sum(championship_points) as raw_points, sum(raw_score) as raw_fantasy_points,
-      avg(lineup_efficiency) as efficiency
-    from scored group by player_id, season_id
-  ),
-  season_ranks as (
-    select *, dense_rank() over(partition by season_id order by counting_points desc nulls last, raw_points desc nulls last, player_id) as finish
-    from season_totals
-  ),
-  player_base as (
-    select player.id, player.display_name,
-      coalesce(sum(scored.championship_points), 0) as career_points,
-      coalesce(sum(scored.raw_score), 0) as career_raw_points,
-      count(*) filter(where scored.weekly_rank = 1) as weekly_wins,
-      max(scored.raw_score) as highest_weekly_score,
-      avg(scored.lineup_efficiency) as career_efficiency,
-      count(*) filter(where scored.lineup_efficiency >= 99.999) as perfect_lineups
-    from public.fantasy_players player
-    left join scored on scored.player_id = player.id
-    group by player.id, player.display_name
-  ),
-  player_championships as (
-    select player_id, count(*) filter(where finish = 1) as championships from season_ranks group by player_id
-  ),
-  player_stats as (
-    select base.*, coalesce(championships.championships, 0) as championships
-    from player_base base left join player_championships championships on championships.player_id = base.id
-  ),
-  player_sleeper_awards as (
-    select lineup.player_id, count(*) as awards
-    from public.fantasy_driver_round_metrics driver
-    join public.fantasy_lineups lineup on lineup.round_id = driver.round_id
-    join public.fantasy_lineup_drivers pick on pick.lineup_id = lineup.id and pick.driver_name = driver.driver_name
-    where driver.is_sleeper group by lineup.player_id
-  ),
-  player_win_streaks as (
-    select player_id, max(streak_length) as longest_streak from (
-      select player_id, season_id, grp, count(*) as streak_length from (
-        select player_id, season_id, race_index,
-          race_index - row_number() over(partition by player_id, season_id order by race_index) as grp
-        from scored where weekly_rank = 1
-      ) wins group by player_id, season_id, grp
-    ) streaks group by player_id
-  ),
-  player_top3 as (
-    select player_id, count(*) as top3_finishes from scored where weekly_rank <= 3 group by player_id
-  ),
-  driver_stats as (
-    select driver.driver_name,
-      sum(driver.actual_fantasy_points * driver.selection_count) as points_generated,
-      sum(driver.selection_count) as selections,
-      sum(driver.actual_fantasy_points * driver.selection_count)::numeric / nullif(sum(driver.selection_count), 0) as average_points,
-      avg(driver.selection_percentage) as selection_rate,
-      count(*) filter(where driver.is_mvp) as mvps,
-      count(*) filter(where driver.is_bust) as busts,
-      sum(driver.actual_fantasy_points * driver.selection_count) filter(where driver.tier = 1)::numeric / nullif(sum(driver.selection_count) filter(where driver.tier = 1), 0) as tier1_average,
-      sum(driver.actual_fantasy_points * driver.selection_count) filter(where driver.tier = 2)::numeric / nullif(sum(driver.selection_count) filter(where driver.tier = 2), 0) as tier2_average,
-      sum(driver.actual_fantasy_points * driver.selection_count) filter(where driver.tier = 3)::numeric / nullif(sum(driver.selection_count) filter(where driver.tier = 3), 0) as tier3_average,
-      sum(driver.selection_count) filter(where driver.tier = 1) as tier1_selections,
-      sum(driver.selection_count) filter(where driver.tier = 2) as tier2_selections,
-      sum(driver.selection_count) filter(where driver.tier = 3) as tier3_selections
-    from public.fantasy_driver_round_metrics driver group by driver.driver_name
-  )
-  select jsonb_build_object(
-    'minimum_average_sample', 3,
-    'fantasy_player_records', jsonb_build_array(
-      jsonb_build_object('label', 'Most Fantasy Championships', 'leaders', (select coalesce(jsonb_agg(jsonb_build_object('player_id', id, 'player', display_name, 'value', championships) order by display_name), '[]'::jsonb) from player_stats where championships = (select max(championships) from player_stats))),
-      jsonb_build_object('label', 'Most Career Fantasy Points', 'leaders', (select coalesce(jsonb_agg(jsonb_build_object('player_id', id, 'player', display_name, 'value', career_points) order by display_name), '[]'::jsonb) from player_stats where career_points = (select max(career_points) from player_stats))),
-      jsonb_build_object('label', 'Most Weekly Wins', 'leaders', (select coalesce(jsonb_agg(jsonb_build_object('player_id', id, 'player', display_name, 'value', weekly_wins) order by display_name), '[]'::jsonb) from player_stats where weekly_wins = (select max(weekly_wins) from player_stats))),
-      jsonb_build_object('label', 'Highest Single-Race Fantasy Score', 'leaders', (select coalesce(jsonb_agg(jsonb_build_object('player_id', id, 'player', display_name, 'value', highest_weekly_score) order by display_name), '[]'::jsonb) from player_stats where highest_weekly_score = (select max(highest_weekly_score) from player_stats))),
-      jsonb_build_object('label', 'Highest Single-Season Fantasy Score', 'leaders', (select coalesce(jsonb_agg(jsonb_build_object('player_id', player_id, 'player', display_name, 'value', raw_fantasy_points) order by display_name), '[]'::jsonb) from season_totals join public.fantasy_players on id = player_id where raw_fantasy_points = (select max(raw_fantasy_points) from season_totals))),
-      jsonb_build_object('label', 'Best Career Lineup Efficiency', 'leaders', (select coalesce(jsonb_agg(jsonb_build_object('player_id', id, 'player', display_name, 'value', round(career_efficiency,2)) order by display_name), '[]'::jsonb) from player_stats where career_efficiency = (select max(career_efficiency) from player_stats))),
-      jsonb_build_object('label', 'Best Single-Season Lineup Efficiency', 'leaders', (select coalesce(jsonb_agg(jsonb_build_object('player_id', player_id, 'player', display_name, 'value', round(efficiency,2)) order by display_name), '[]'::jsonb) from season_totals join public.fantasy_players on id = player_id where efficiency = (select max(efficiency) from season_totals))),
-      jsonb_build_object('label', 'Most Consecutive Weekly Wins', 'leaders', (select coalesce(jsonb_agg(jsonb_build_object('player_id', player_stats.id, 'player', player_stats.display_name, 'value', player_win_streaks.longest_streak) order by player_stats.display_name), '[]'::jsonb) from player_stats join player_win_streaks on player_win_streaks.player_id = player_stats.id where longest_streak = (select max(longest_streak) from player_win_streaks))),
-      jsonb_build_object('label', 'Most Weekly Top-3 Finishes', 'leaders', (select coalesce(jsonb_agg(jsonb_build_object('player_id', player_stats.id, 'player', player_stats.display_name, 'value', player_top3.top3_finishes) order by player_stats.display_name), '[]'::jsonb) from player_stats join player_top3 on player_top3.player_id = player_stats.id where top3_finishes = (select max(top3_finishes) from player_top3))),
-      jsonb_build_object('label', 'Most Perfect / 100% Efficient Lineups', 'leaders', (select coalesce(jsonb_agg(jsonb_build_object('player_id', id, 'player', display_name, 'value', perfect_lineups) order by display_name), '[]'::jsonb) from player_stats where perfect_lineups = (select max(perfect_lineups) from player_stats))),
-      jsonb_build_object('label', 'Most Best Sleeper Pick Awards', 'leaders', (select coalesce(jsonb_agg(jsonb_build_object('player_id', player_stats.id, 'player', player_stats.display_name, 'value', player_sleeper_awards.awards) order by player_stats.display_name), '[]'::jsonb) from player_stats join player_sleeper_awards on player_sleeper_awards.player_id = player_stats.id where awards = (select max(awards) from player_sleeper_awards)))
-    ),
-    'driver_fantasy_records', jsonb_build_array(
-      jsonb_build_object('label', 'Most Career Fantasy Points Generated', 'leaders', (select coalesce(jsonb_agg(jsonb_build_object('driver_name', driver_name, 'value', points_generated) order by driver_name), '[]'::jsonb) from driver_stats where points_generated = (select max(points_generated) from driver_stats))),
-      jsonb_build_object('label', 'Highest Career Average Fantasy Points', 'leaders', (select coalesce(jsonb_agg(jsonb_build_object('driver_name', driver_name, 'value', round(average_points,2)) order by driver_name), '[]'::jsonb) from driver_stats where selections >= 3 and average_points = (select max(average_points) from driver_stats where selections >= 3))),
-      jsonb_build_object('label', 'Most Times Selected', 'leaders', (select coalesce(jsonb_agg(jsonb_build_object('driver_name', driver_name, 'value', selections) order by driver_name), '[]'::jsonb) from driver_stats where selections = (select max(selections) from driver_stats))),
-      jsonb_build_object('label', 'Highest Career Selection Rate', 'leaders', (select coalesce(jsonb_agg(jsonb_build_object('driver_name', driver_name, 'value', round(selection_rate,2)) order by driver_name), '[]'::jsonb) from driver_stats where selections >= 3 and selection_rate = (select max(selection_rate) from driver_stats where selections >= 3))),
-      jsonb_build_object('label', 'Most Fantasy MVP Awards', 'leaders', (select coalesce(jsonb_agg(jsonb_build_object('driver_name', driver_name, 'value', mvps) order by driver_name), '[]'::jsonb) from driver_stats where mvps = (select max(mvps) from driver_stats))),
-      jsonb_build_object('label', 'Most Fantasy Bust Awards', 'leaders', (select coalesce(jsonb_agg(jsonb_build_object('driver_name', driver_name, 'value', busts) order by driver_name), '[]'::jsonb) from driver_stats where busts = (select max(busts) from driver_stats))),
-      jsonb_build_object('label', 'Best Career Tier 1 Average', 'leaders', (select coalesce(jsonb_agg(jsonb_build_object('driver_name', driver_name, 'value', round(tier1_average,2)) order by driver_name), '[]'::jsonb) from driver_stats where tier1_selections >= 3 and tier1_average = (select max(tier1_average) from driver_stats where tier1_selections >= 3))),
-      jsonb_build_object('label', 'Best Career Tier 2 Average', 'leaders', (select coalesce(jsonb_agg(jsonb_build_object('driver_name', driver_name, 'value', round(tier2_average,2)) order by driver_name), '[]'::jsonb) from driver_stats where tier2_selections >= 3 and tier2_average = (select max(tier2_average) from driver_stats where tier2_selections >= 3))),
-      jsonb_build_object('label', 'Best Career Tier 3 Average', 'leaders', (select coalesce(jsonb_agg(jsonb_build_object('driver_name', driver_name, 'value', round(tier3_average,2)) order by driver_name), '[]'::jsonb) from driver_stats where tier3_selections >= 3 and tier3_average = (select max(tier3_average) from driver_stats where tier3_selections >= 3)))
-    )
-  )
-$$;
 
 create or replace function public.fantasy_public_player_profile(requested_player uuid)
 returns jsonb language sql stable security definer set search_path = public as $$
-  with setting as (select season_drops from public.fantasy_settings where id),
-  scored as (
-    select score.player_id, round.season_id, round.race_index, score.round_id, score.raw_score, score.weekly_rank, score.championship_points,
-      row_number() over(partition by score.player_id, round.season_id order by score.championship_points, round.race_index) as drop_order
+  with scored as (
+    select score.player_id, round.season_id, round.race_index, score.round_id, score.raw_score, score.weekly_rank, score.championship_points
     from public.fantasy_week_scores score join public.fantasy_rounds round on round.id = score.round_id
     where round.status = 'scored'
-  ), season_totals as (
-    select player_id, season_id, sum(championship_points) filter(where drop_order > (select season_drops from setting)) as counting_points,
-      sum(championship_points) as raw_points
-    from scored group by player_id, season_id
+  ), completed_seasons as (
+    select m.season_id from public.fantasy_season_metadata m
+    where (select count(*) from public.fantasy_rounds r where r.season_id=m.season_id
+      and r.race_index<m.scheduled_rounds and r.status in ('scored','canceled'))=m.scheduled_rounds
   ), season_ranks as (
-    select *, dense_rank() over(partition by season_id order by counting_points desc nulls last, raw_points desc nulls last, player_id) as championship_finish
-    from season_totals
+    select (standings.entry->>'player_id')::uuid as player_id, standings.position as championship_finish
+    from completed_seasons s cross join lateral
+      jsonb_array_elements(public.fantasy_public_standings(s.season_id)) with ordinality standings(entry, position)
+    where (standings.entry->>'rounds_entered')::int>0
   ), usage as (
     select lineup.player_id, pick.driver_name, count(*) as selections,
       avg(driver.actual_fantasy_points) as avg_points, max(driver.actual_fantasy_points) as best_score, min(driver.actual_fantasy_points) as lowest_score
@@ -515,9 +386,8 @@ returns jsonb language sql stable security definer set search_path = public as $
         'tier_2', (select pick.driver_name from public.fantasy_lineup_drivers pick where pick.lineup_id = lineup.id and pick.tier = 2),
         'tier_3', (select pick.driver_name from public.fantasy_lineup_drivers pick where pick.lineup_id = lineup.id and pick.tier = 3),
         'total_fantasy_points', score.raw_score, 'weekly_finish', score.weekly_rank,
-        'perfect_lineup_score', metric.eligible_perfect_score, 'lineup_efficiency', metric.lineup_efficiency,
-        'submitted_at', lineup.original_submitted_at
-      ) order by round.season_id desc, round.race_index desc), '[]'::jsonb)
+        'perfect_lineup_score', metric.eligible_perfect_score, 'lineup_efficiency', metric.lineup_efficiency
+      ) order by round.season_id desc, round.race_index desc)
       from public.fantasy_lineups lineup join public.fantasy_rounds round on round.id = lineup.round_id
       left join public.fantasy_week_scores score on score.round_id = lineup.round_id and score.player_id = lineup.player_id
       left join public.fantasy_player_round_metrics metric on metric.round_id = lineup.round_id and metric.player_id = lineup.player_id
@@ -526,24 +396,21 @@ returns jsonb language sql stable security definer set search_path = public as $
     'driver_usage', coalesce((select jsonb_agg(jsonb_build_object('driver_name', driver_name, 'selections', selections,
       'average_fantasy_points', round(avg_points, 2), 'highest_score', best_score, 'lowest_score', lowest_score) order by selections desc, driver_name) from usage where player_id = player.id), '[]'::jsonb),
     'tier_tendencies', coalesce((
-      select jsonb_agg(jsonb_build_object('tier', pick.tier, 'picks', count(*), 'avg_points', round(avg(driver.actual_fantasy_points), 2),
-        'avg_efficiency', round(avg(metric.lineup_efficiency), 2), 'best_score', max(driver.actual_fantasy_points),
-        'most_selected_driver', (
-          select pick2.driver_name
-          from public.fantasy_lineups lineup2
-          join public.fantasy_lineup_drivers pick2 on pick2.lineup_id = lineup2.id
-          join public.fantasy_rounds round2 on round2.id = lineup2.round_id
-          where lineup2.player_id = player.id and pick2.tier = pick.tier and round2.status = 'scored'
-          group by pick2.driver_name order by count(*) desc, pick2.driver_name limit 1
-        )) order by pick.tier)
-      from public.fantasy_lineups lineup join public.fantasy_lineup_drivers pick on pick.lineup_id = lineup.id
-      join public.fantasy_driver_round_metrics driver on driver.round_id = lineup.round_id and driver.driver_name = pick.driver_name
-      left join public.fantasy_player_round_metrics metric on metric.round_id = lineup.round_id and metric.player_id = lineup.player_id
-      join public.fantasy_rounds round on round.id = lineup.round_id
-      where lineup.player_id = player.id and round.status = 'scored' group by pick.tier
+      select jsonb_agg(to_jsonb(tier_stats) order by tier) from (
+        select pick.tier, count(*) as picks, round(avg(driver.actual_fantasy_points),2) as avg_points,
+          round(avg(metric.lineup_efficiency),2) as avg_efficiency, max(driver.actual_fantasy_points) as best_score,
+          (select p2.driver_name from public.fantasy_lineup_drivers p2 join public.fantasy_lineups l2 on l2.id=p2.lineup_id
+           join public.fantasy_rounds r2 on r2.id=l2.round_id where l2.player_id=player.id and p2.tier=pick.tier and r2.status='scored'
+           group by p2.driver_name order by count(*) desc,p2.driver_name limit 1) as most_selected_driver
+        from public.fantasy_lineups lineup join public.fantasy_lineup_drivers pick on pick.lineup_id=lineup.id
+        join public.fantasy_driver_round_metrics driver on driver.round_id=lineup.round_id and driver.driver_name=pick.driver_name
+        left join public.fantasy_player_round_metrics metric on metric.round_id=lineup.round_id and metric.player_id=lineup.player_id
+        join public.fantasy_rounds race on race.id=lineup.round_id and race.status='scored'
+        where lineup.player_id=player.id group by pick.tier
+      ) tier_stats
     ), '[]'::jsonb)
   ) end
-  from public.fantasy_players player where player.id = requested_player
+  from public.fantasy_players player where player.id = requested_player and player.status = 'active'
 $$;
 
 create or replace function public.fantasy_public_driver_fantasy(requested_driver text, requested_round uuid default null)
@@ -551,7 +418,7 @@ returns jsonb language sql stable security definer set search_path = public as $
   with driver_rows as (
     select metric.*, round.season_id, round.race_index, round.race_name
     from public.fantasy_driver_round_metrics metric join public.fantasy_rounds round on round.id = metric.round_id
-    where metric.driver_name = requested_driver
+    where metric.driver_name = requested_driver and round.status='scored'
   ), selected_scores as (
     select driver.*, lineup.player_id
     from driver_rows driver join public.fantasy_lineups lineup on lineup.round_id = driver.round_id
@@ -570,9 +437,9 @@ returns jsonb language sql stable security definer set search_path = public as $
       'fantasy_mvp_awards', coalesce((select count(*) from driver_rows where is_mvp), 0),
       'fantasy_bust_awards', coalesce((select count(*) from driver_rows where is_bust), 0)
     ),
-    'by_tier', coalesce((select jsonb_agg(jsonb_build_object('tier', tier, 'selections', count(*),
-      'average_fantasy_points', round(avg(actual_fantasy_points), 2), 'best_fantasy_score', max(actual_fantasy_points)) order by tier)
-      from selected_scores group by tier), '[]'::jsonb),
+    'by_tier', coalesce((select jsonb_agg(to_jsonb(tier_stats) order by tier)
+      from (select tier, count(*) as selections, round(avg(actual_fantasy_points),2) as average_fantasy_points,
+       max(actual_fantasy_points) as best_fantasy_score from selected_scores group by tier) tier_stats), '[]'::jsonb),
     'history', coalesce((select jsonb_agg(jsonb_build_object('round_id', round_id, 'season_id', season_id, 'race_index', race_index,
       'race_name', race_name, 'tier', tier, 'fantasy_points', actual_fantasy_points,
       'projected_fantasy_points', projected_fantasy_points, 'selection_percentage', selection_percentage,
@@ -605,7 +472,7 @@ returns jsonb language sql stable security definer set search_path = public as $
       count(*) filter(where metric.is_mvp) as fantasy_mvps,
       count(*) filter(where metric.is_bust) as fantasy_busts,
       avg(metric.selection_percentage) as selection_rate
-    from public.fantasy_driver_round_metrics metric group by metric.driver_name
+    from public.fantasy_driver_round_metrics metric join public.fantasy_rounds race on race.id=metric.round_id and race.status='scored' group by metric.driver_name
   )
   select coalesce(jsonb_agg(jsonb_build_object('driver_name', driver_name, 'times_selected', times_selected,
     'average_fantasy_points', round(average_fantasy_points, 2), 'highest_fantasy_score', highest_fantasy_score,
@@ -728,7 +595,8 @@ alter table public.fantasy_season_metadata enable row level security;
 alter table public.fantasy_season_recaps enable row level security;
 revoke all on public.fantasy_round_insights, public.fantasy_player_round_metrics, public.fantasy_driver_round_metrics, public.fantasy_season_metadata, public.fantasy_season_recaps from anon, authenticated;
 
-grant execute on function public.fantasy_refresh_round_insights(uuid) to anon, authenticated;
+revoke all on function public.fantasy_refresh_round_insights(uuid), public.fantasy_rebuild_season_recap(text), public.fantasy_round_scored_insights_trigger() from public, anon, authenticated;
+revoke all on function public.fantasy_admin_save_season_metadata(text,text,integer), public.fantasy_public_round_detail(uuid), public.fantasy_public_player_profile(uuid), public.fantasy_public_driver_fantasy(text, uuid), public.fantasy_public_driver_fantasy_directory(), public.fantasy_public_records(), public.fantasy_public_season_recap(text) from public;
 grant execute on function public.fantasy_admin_save_season_metadata(text, text, integer) to anon, authenticated;
 grant execute on function public.fantasy_public_round_detail(uuid) to anon, authenticated;
 grant execute on function public.fantasy_public_player_profile(uuid) to anon, authenticated;
