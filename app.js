@@ -172,7 +172,9 @@
     getCareerDrivers();
     return careerDriverLookup?.get(normalizedName) || null;
   };
-  const driverLink = (name, className = 'driver-link') => `<button class="${className}" type="button" data-driver-name="${escapeHtml(name)}">${escapeHtml(name)}</button>`;
+  // Public driver label only; keep the result and Fantasy identity unchanged.
+  const displayDriverName = (name) => name === 'GT4' ? 'Dmitri Franco' : name;
+  const driverLink = (name, className = 'driver-link') => `<button class="${className}" type="button" data-driver-name="${escapeHtml(name)}">${escapeHtml(displayDriverName(name))}</button>`;
   function roundResultRows(season, roundIndex) {
     const round = getArchiveRounds(season)[roundIndex]; if (!round) return [];
     return season.drivers.map((driver) => ({ ...driver, result: driver.results[round.index] }))
@@ -1277,7 +1279,7 @@
       state.profileRaceSeason = driver.seasons.slice().sort((a, b) => b.seasonIndex - a.seasonIndex)[0]?.season.id || 'all';
     }
     const bests = enhCareerBests(driver.name);
-    const hero = '<article class="profile-hero"><div><p class="eyebrow">Career at a glance</p><h3>' + escapeHtml(driver.name) + '</h3><p>' + driver.seasons.length + ' season' + (driver.seasons.length === 1 ? '' : 's') + ' · ' + driver.completed.length + ' race start' + (driver.completed.length === 1 ? '' : 's') + ' · ' + number.format(driver.points) + ' career points</p></div><div class="profile-metrics"><div><strong>' + driver.wins + '</strong><span>Wins</span></div><div><strong>' + driver.podiums + '</strong><span>Podiums</span></div><div><strong>' + driver.poles + '</strong><span>Poles</span></div><div><strong>' + driver.fastestLaps + '</strong><span>Fastest laps</span></div><div><strong>' + driver.lapsLed + '</strong><span>Laps led</span></div></div></article>' + driverCurrentTeamCard(driver.name) + enhCareerBestsBox(bests) + enhProfileTabs();
+    const hero = '<article class="profile-hero"><div><p class="eyebrow">Career at a glance</p><h3>' + escapeHtml(displayDriverName(driver.name)) + '</h3><p>' + driver.seasons.length + ' season' + (driver.seasons.length === 1 ? '' : 's') + ' · ' + driver.completed.length + ' race start' + (driver.completed.length === 1 ? '' : 's') + ' · ' + number.format(driver.points) + ' career points</p></div><div class="profile-metrics"><div><strong>' + driver.wins + '</strong><span>Wins</span></div><div><strong>' + driver.podiums + '</strong><span>Podiums</span></div><div><strong>' + driver.poles + '</strong><span>Poles</span></div><div><strong>' + driver.fastestLaps + '</strong><span>Fastest laps</span></div><div><strong>' + driver.lapsLed + '</strong><span>Laps led</span></div></div></article>' + driverCurrentTeamCard(driver.name) + enhCareerBestsBox(bests) + enhProfileTabs();
     if (state.profileTab === 'tracks') { elements.driverProfile.innerHTML = hero + enhProfileTracks(driver); return; }
     if (state.profileTab === 'team') { elements.driverProfile.innerHTML = hero + renderDriverTeamStatistics(driver.name); return; }
     if (state.profileTab === 'charts') { elements.driverProfile.innerHTML = hero + enhProfileChartSvg(driver, enhEntriesWithResult(driver.entries)); return; }
@@ -3251,7 +3253,7 @@
     const resolve = (value) => {
       if (!hasValue(value)) return null;
       const lookup = catalogFor(); const candidate = String(value);
-      return lookup.byId.get(candidate) || lookup.byName.get(normalizeDriverName(candidate)) || null;
+      return lookup.byId.get(candidate) || lookup.byName.get(normalizeDriverName(candidate) === 'dmitri franco' ? 'gt4' : normalizeDriverName(candidate)) || null;
     };
     const current = () => {
       const lookup = catalogFor();
@@ -3310,7 +3312,7 @@
     };
     const hero = (driver) => {
       const bests = enhCareerBests(driver.name);
-      return '<article class="profile-hero"><div><p class="eyebrow">Career at a glance</p><h3>' + escapeHtml(driver.name) + '</h3><p>' + driver.seasons.length + ' season' + (driver.seasons.length === 1 ? '' : 's') + ' · ' + driver.completed.length + ' race start' + (driver.completed.length === 1 ? '' : 's') + ' · ' + number.format(driver.points) + ' career points</p></div><div class="profile-metrics">' + metric('Wins', driver.wins) + metric('Podiums', driver.podiums) + metric('Poles', driver.poles) + metric('Fastest laps', driver.fastestLaps) + metric('Laps led', driver.lapsLed) + metric('Crown Jewel wins', enhCrownJewelWins(driver.name), 'crown-jewel-metric') + '</div></article>' + driverCurrentTeamCard(driver.name) + enhCareerBestsBox(bests) + tabs();
+      return '<article class="profile-hero"><div><p class="eyebrow">Career at a glance</p><h3>' + escapeHtml(displayDriverName(driver.name)) + '</h3><p>' + driver.seasons.length + ' season' + (driver.seasons.length === 1 ? '' : 's') + ' · ' + driver.completed.length + ' race start' + (driver.completed.length === 1 ? '' : 's') + ' · ' + number.format(driver.points) + ' career points</p></div><div class="profile-metrics">' + metric('Wins', driver.wins) + metric('Podiums', driver.podiums) + metric('Poles', driver.poles) + metric('Fastest laps', driver.fastestLaps) + metric('Laps led', driver.lapsLed) + metric('Crown Jewel wins', enhCrownJewelWins(driver.name), 'crown-jewel-metric') + '</div></article>' + driverCurrentTeamCard(driver.name) + enhCareerBestsBox(bests) + tabs();
     };
     const overview = (driver) => {
       const summaries = summaryRows(driver); const cars = carRows(driver); const h2h = compareRows('h2h', getHeadToHead(driver.name)); const races = raceRows(driver);
@@ -3330,7 +3332,7 @@
     };
     const renderSelector = () => {
       const driver = current();
-      elements.driverSelect.innerHTML = catalogFor().records.map((record) => '<option value="' + escapeHtml(record.profileId) + '" data-driver-name="' + escapeHtml(record.name) + '"' + (record.profileId === driver?.profileId ? ' selected' : '') + '>' + escapeHtml(record.name) + '</option>').join('');
+      elements.driverSelect.innerHTML = catalogFor().records.map((record) => '<option value="' + escapeHtml(record.profileId) + '" data-driver-name="' + escapeHtml(record.name) + '"' + (record.profileId === driver?.profileId ? ' selected' : '') + '>' + escapeHtml(displayDriverName(record.name)) + '</option>').join('');
       elements.driverSelect.value = driver?.profileId || '';
     };
     const open = (value, scroll = true, updateUrl = true) => {
