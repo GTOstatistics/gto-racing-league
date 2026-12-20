@@ -3569,4 +3569,24 @@
     if(a.hasAttribute('data-preview-round')){state.roundIndex=Number(a.dataset.previewRound);renderSeason();}
     previewGo(id,{focus:true});
   });
+  // Build the search index only on the first question. Reuse the archive's scoring rules.
+  window.mountGtoQuestions?.(() => enhAllRounds().flatMap(({season,roundIndex,race},order)=>{
+    const track=enhTrackName(race), kind=getCarClass(race);
+    const car=kind==='One-off'?(race.name.match(/\(([^)]+)\)/)?.[1]||kind):kind;
+    const rows=season.drivers.filter(d=>Number(d.results[roundIndex]?.position)>0);
+    const ratings=getRacePowerRankings(season,{race,index:roundIndex},{includeFastestLap:!['Daytona 50.0','Route X','Blue Moon'].includes(track)});
+    return rows.map(d=>{
+      const r={...d.results[roundIndex],roundIndex};
+      const q=Number(r.qualifyingPosition)||null,f=Number(r.position);
+      const led=Number(r.lapsLed)||0;
+      return {driver:displayDriverName(d.name),track,car,category:kind,order,season:'Season '+season.id,year:+season.id,round:roundIndex+1,
+        team:constructorsTeamsBySeason[season.id]?.teams.find(t=>t.drivers.includes(d.name))?.name,
+        crown:enhIsCrownJewelRace(race),q,f,led,move:q?q-f:null,pole:+!!r.pole,fl:+!!r.fastestLap,
+        mll:+(led>0&&led===mostLapsLed(season,roundIndex)),invert:+hasInversion(r,season),last:rows.length,
+        pts:raceChampionshipPoints(r,season),bonus:getChampionshipBonus(r,season).totalBonusPoints,
+        power:ratings.find(x=>x.name===d.name)?.overall??null,
+        laps:getRoundLaps(race),race:'S'+season.id+' R'+(roundIndex+1)+' · '+track}
+    })
+  }));
+
 })();

@@ -1,0 +1,461 @@
+(()=>{
+const ord='zero first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth thirteenth fourteenth fifteenth sixteenth seventeenth eighteenth nineteenth twentieth'.split(' ')
+const cardinal='zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(' ')
+const words='qualifying qualified qualifying qualifier quali starting started starts starting finishing finishes finished position positions places podiums podium fastest laps leading lead led wins victories winning points poles gained gaining improved lost losing overtakes season seasons average highest lowest fewest most least worst best driver drivers consistent consistency races race outside behind front row grid track tracks round streak straight consecutive'.split(' ').concat(ord)
+function near(a,b){
+ if(Math.abs(a.length-b.length)>1)return false
+ let i=0;while(i<a.length&&a[i]===b[i])i++
+ if(a.length!==b.length)return a.slice(i+(a.length>b.length?1:0))===b.slice(i+(b.length>a.length?1:0))
+ return a.slice(i+1)===b.slice(i+1)||a[i]===b[i+1]&&a[i+1]===b[i]&&a.slice(i+2)===b.slice(i+2)
+}
+const clean=x=>x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/['’]/g,'').replace(/[^a-z0-9%+]+/g,' ').trim()
+const uniq=x=>[...new Set(x)]
+const mean=a=>a.reduce((n,v)=>n+v,0)/a.length
+const groups={driver:'Driver',team:'Team',track:'Track',car:'Car class',race:'Race',season:'Season',q:'Grid position',f:'Finish'}
+const metrics={
+ led:['Laps led',x=>x.led], wins:['Wins',x=>+(x.f===1)], pods:['Podiums',x=>+(x.f<=3)],pole:['Poles',x=>x.pole],fl:['Fastest laps',x=>x.fl],mll:['Most-laps-led awards',x=>x.mll],
+ starts:['Race starts',()=>1],pts:['Race points',x=>x.pts],bonus:['Bonus points',x=>x.bonus],invert:['Inversions',x=>x.invert],
+ gain:['Places gained',x=>Math.max(0,x.move)],loss:['Places lost',x=>Math.max(0,-x.move)],net:['Net places gained',x=>x.move],
+ finish:['Average finish',x=>x.f,'avg'],grid:['Average qualifying',x=>x.q,'avg'],power:['Average power rating',x=>x.power,'avg'],
+ spread:['Finish variation (SD)',x=>x.f,'sd'],laps:['Scheduled laps in starts',x=>x.laps],tracks:['Different tracks',x=>x.track,'distinct'],cars:['Different car classes',x=>x.car,'distinct'],racesLed:['Races led',x=>+(x.led>0)]
+}
+// Resolve racing names before number words and grid-position grammar.
+// Longer names win, so "Daytona RC" won't also select the oval.
+const trackNames={
+ 'Daytona 50.0':['daytona 50','daytona oval','daytona speedway','daytona superspeedway','daytona international speedway','daytona drafting'],
+ 'Daytona Road Course':['daytona rc','daytona road','daytona roval','daytona infield','daytona circuit','daytona road layout'],
+ 'Le Mans':['hour at le mans','hour of le mans','la sarthe','circuit de la sarthe','sarthe'],
+ 'Mount Panorama':['bathurst','mt panorama','panorama','mount panarama'],
+ Nurburgring:['nurb','nurbs','the ring','nordschleife','nurburgring gp','nurburgring nordschleife','nurburgring gp circuit'],
+ 'Blue Moon':['blue moon bay','blue moon oval','blue moon championship','blue moon bay speedway','bmb'],
+ 'Route X':['special stage route x','ssrx','route 10','ss route x'],
+ "Fisherman's Ranch":['fisherman ranch','fishermans','the ranch'],
+ Spa:['spa francorchamps','francorchamps','circuit de spa francorchamps'],
+ 'High Speed Ring':['hsr','high speed'],
+ 'Road Atlanta':['atlanta','michelin raceway road atlanta'],
+ 'Trial Mountain':['trial mtn','trial mt'],
+ 'Watkins Glen':['watkins','the glen','watkins glen international'],
+ 'Saint Croix':['st croix','sainte croix','ste croix','saint croix circuit'],
+ 'Tokyo Expressway':['tokyo','tokyo express'],
+ Yamagiwa:['kyoto yamagiwa','kyoto driving park yamagiwa'],
+ Alasce:['alsace','alsace village','alsace test course'],
+ Fuji:['fuji speedway','fuji international speedway'],
+ 'Laguna Seca':['laguna','weathertech raceway laguna seca'],
+ 'Lake Louise Tri-Oval':['lake louise','louise','lake louise oval','tri oval'],
+ Interlagos:['brazil','sao paulo','jose carlos pace'],
+ 'Brands Hatch':['brands','brands hatch gp'],
+ Miyabi:['kyoto miyabi','kyoto driving park miyabi'],
+ Maggiore:['lake maggiore','lago maggiore','autodrome lago maggiore'],
+ 'Grand Valley':['grand valley highway 1','grand valley speedway'],
+ 'Deep Forest':['deep forest raceway','deepforest raceway'],
+ Monza:['autodromo nazionale monza'],
+ 'Barcelona Rallycross':['barcelona','catalunya','barcelona rx','catalunya rx','barca','barcelona catalunya rallycross'],
+ 'Willow Springs':['willow','big willow','willow springs raceway'],
+ Canada:['montreal','gilles villeneuve','circuit gilles villeneuve'],
+ 'Abu Dhabi':['yas marina','yas island','yas marina circuit'],
+ Sardegna:['sardinia','sardegna road track']
+}
+const carNames={
+ Formula:['open wheel','super formula','formula one','f1','formula car','formulas','f3500'],
+ Drafting:['draft','drafting tracks','superspeedway','oval','draft cars'],
+ Karts:['kart','go kart','karting','cart','go cart'],
+ Dirt:['rally','rallycross','rally cars','offroad','dirt cars'],
+ TA2s:['ta2','trans am 2','trans am','transam two'],
+ Radicals:['radical','radical sr3'],Roadsters:['roadster'],Porshe:['porsche','porsches','porsche cup'],
+ Snow:['ice','snow cars'], 'A 110s':['a110','alpine','alpine a110'],
+ "Mono's":['mono','bac mono'], 'Isle of man':['iom','isle of mann','isle of man tt'],
+ E46:['bmw e46','spec e46','m3 e46','bmw m3 e46','e46 m3'],
+ Civics:['civic','honda civic'],Roadsinks:['roadsink','road sink'],
+ Nova:['chevy nova','chevrolet nova'], 'Red Bull Junior':['rb junior','rbj','red bull jr','red bull x2014 junior','red bull junior car']
+}
+function raceTerms(data,source){
+ const terms=new Map(),fuzzy=[]
+ function put(name,type,labels,plural=false){
+ const compact=clean(name).replaceAll(' ','')
+ if(!compact)return
+ const entry={type,labels}
+ terms.set(compact,entry)
+ if(plural&&!compact.endsWith('s'))terms.set(compact+'s',entry)
+ if(compact.length>=7&&!/\d/.test(compact))fuzzy.push([compact,entry])
+ }
+ for(const track of uniq(data.map(d=>d.track))){
+ for(const name of [track,...(trackNames[track]||[])])put(name,'track',[track])
+ }
+ for(const [prefix,alias] of [['Daytona','daytona'],['Kyoto','kyoto']]){
+ const ts=uniq(data.map(d=>d.track)).filter(x=>prefix==='Kyoto'?['Miyabi','Yamagiwa'].includes(x):x.startsWith(prefix))
+ if(ts.length)put(alias,'track',ts)
+ }
+ for(const car of uniq(data.map(d=>d.car))){
+ for(const name of [car,...(carNames[car]||[])])put(name,'car',[car],true)
+ }
+ for(let i=1;i<=4;i++)for(const prefix of ['gr','group','grp','gt','g']){
+ for(const n of [i,cardinal[i]])put(prefix+n,'car',['Gr.'+i],true)
+ }
+ put('one off','category',['One-off'],true)
+ put('1 off','category',['One-off'],true)
+ const found={track:new Set(),car:new Set(),category:new Set()}
+ const excluded={track:new Set(),car:new Set(),category:new Set()}
+ let negative=false,end=-1
+ const words=source.trim().split(/\s+/),keep=[]
+ for(let i=0;i<words.length;){
+ let hit,size
+ for(let n=Math.min(7,words.length-i);n>=1;n--){
+ const compact=words.slice(i,i+n).join('')
+ hit=terms.get(compact)
+ if(hit){size=n;break}
+ }
+ if(!hit&&words[i].length>=7){
+ const candidate=fuzzy.find(([w])=>near(words[i],w))
+ if(candidate){hit=candidate[1];size=1}
+ }
+ if(!hit){keep.push(words[i++]);continue}
+ const prefix=words.slice(Math.max(0,i-5),i).join(' ')
+ negative=/\b(?:arent|isnt|wasnt|werent|not|no|non|without|except|excluding|exclude|besides|other than|anywhere but|anything but|apart from|outside of|skip|minus|dont include|leave out) (?:in |at |on |for |the |a |any |all )*$/.test(prefix+' ')||negative&&end>=0&&words.slice(end,i).every(w=>['and','or','nor'].includes(w))
+ end=i+size
+ hit.labels.forEach(x=>(negative?excluded:found)[hit.type].add(x))
+ i+=size
+ }
+ return {found,excluded,text:' '+keep.join(' ')+' '}
+}
+const synonyms={cbcmorrison:'gavyn',ironhardt8:'david',jackthepack:'jack',thebabyduck:'colin','neato yeeto':'landon',mclovin:'dante',dimtugboat:'peter','clr honda':'olr honda'}
+// Resolve conditions before selecting a statistic or grouping.
+function conditions(data,text,add,notes){
+ const drivers=uniq(data.map(d=>d.driver)),names=new Map()
+ for(const driver of drivers){
+   const name=clean(driver)
+   for(const word of name.split(' ')){
+     if(drivers.filter(x=>clean(x).split(' ').includes(word)).length===1)names.set(word,driver)
+   }
+   names.set(name,driver)
+ }
+ if(!names.size)return {data,text}
+ const who='(?:'+[...names.keys()].sort((a,b)=>b.length-a.length).join('|')+')'
+ const pattern=s=>new RegExp('\\b'+s+'\\b','g')
+ const removed=new Set()
+ // Punctuation is already stripped. Restore separators between adjacent
+ // driver mentions, matching full names before first names or surnames.
+ let previousEnd=-1
+ text=text.replace(pattern(who),(name,index,source)=>{
+   const adjacent=previousEnd>=0&&source.slice(previousEnd,index).trim()===''
+   previousEnd=index+name.length
+   return adjacent?'and '+name:name
+ })
+ const field=who+'(?: (?:and|plus|[+]) '+who+')*'
+ const remove=(_,name)=>{for(const part of name.split(/ (?:and|plus|[+]) /))removed.add(names.get(part));return ' '}
+ text=text.replace(pattern('if ('+field+') (?:never|didnt|did not|didn t|hadnt|had not|doesnt|does not|wasnt|was not|werent|were not) (?:ever )?(?:race[ds]?|participate[ds]?|compete[ds]?|start|enter|show up|in (?:the )?(?:race|field|league)|there)'),remove)
+   .replace(pattern('(?:remove|removed|removing|take out|exclude|excluding|without|minus|except|besides) ('+field+')(?: racing| in the field)?'),remove)
+   .replace(pattern('if ('+field+') (?:was|were|is) (?:removed|excluded|absent)'),remove)
+ if(removed.size){
+   const excluded=data.filter(d=>removed.has(d.driver))
+   data=data.filter(d=>!removed.has(d.driver)).map(d=>{
+     const out=excluded.filter(x=>x.order===d.order)
+     const f=d.f-out.filter(x=>x.f<d.f).length
+     const q=d.q?d.q-out.filter(x=>x.q&&x.q<d.q).length:null
+     return {...d,actual:d.f,f,q,last:d.last-out.length,move:q?q-f:null}
+   })
+   notes.push('What if · '+[...removed].join(', ')+' removed from every race. Qualifying and finishing positions move up. Points, awards and laps led stay as recorded.')
+ }
+ function apply(name,label,test,negative){
+   const driver=names.get(name)
+   if(!driver){add(negative&&label==='Led a lap'?'No laps led':(negative?'Not · ':'')+label,d=>!!test(d)!==negative);return}
+   const races=new Set(data.filter(d=>d.driver===driver&&test(d)).map(d=>d.order))
+   const allowed=new Set(data.filter(d=>races.has(d.order)!==negative).map(d=>d.order))
+   add(driver+' · '+(negative?({'Raced':'Didn’t race','Won':'Didn’t win','Led a lap':'No laps led'}[label]||'Not · '+label):label)+' ('+allowed.size+' archive '+(allowed.size===1?'race':'races')+')',d=>allowed.has(d.order),true)
+ }
+ text=text.replace(pattern('(?:in )?races (?:wins|won) by ('+who+')'),(_,name)=>{
+   apply(name,'Won',d=>d.f===1,false);return ' '
+ })
+ const intro='(?:when(?:ever)?|where|if|while|after|(?:in |during |for )?(?:races|rounds|events)(?: that| where| when)?)'
+ const clause=pattern(intro+' (?:('+who+'|you|they|we|i|a driver|the driver) )?(?:(didnt|did not|doesnt|does not|dont|do not|never|wasnt|was not|not|havent|hasnt) )?(.+)')
+ const tests=[
+   [/^(?:led|leads?|leading) (?:the )?most laps?\b/,'Most laps led',d=>d.mll],
+   [/^(?:led|leads?|leading) (?:(?:at least )?(?:a|any|some|a single) )?laps?\b|^laps? led\b/,'Led a lap',d=>d.led>0],
+   [/^(?:leading|led|leads?|out front)(?:$| (?=in |at |from |on |and ))/,'Led a lap',d=>d.led>0],
+   [/^(?:wins?|won|winning|(?:gets?|got|takes?|took) (?:a |the )?win)\b/,'Won',d=>d.f===1],
+   [/^(?:finish (?:on )?(?:the )?)?(?:podiums?|podiumed|on the podium)\b/,'Podium',d=>d.f<=3],
+   [/^(?:(?:gets?|got|took|takes?|has|had|wins?|start on|start from|start|on) )?(?:the |a )?pole(?: position)?\b/,'Pole',d=>d.pole],
+   [/^(?:(?:gets?|got|set|sets|has|had|runs?|ran|takes?|took) )?(?:the |a )?(?:fastest lap|fl)\b/,'Fastest lap',d=>d.fl],
+   [/^(?:races?|raced|racing|competed|competes?|participate[ds]?|show up|there|in the field|in the race|start)\b/,'Raced',()=>true],
+   [/^(?:missed|misses|skipped|skips|sat out|absent)\b/,'Raced',()=>true,true]
+ ]
+ text=text.replace(/\b(?:with|without) (?:any |a )?laps? led\b/g,v=>v.startsWith('without')?'when you never led a lap':'when you led a lap')
+   .replace(/\bwithout leading (?:a |any |a single )?laps?\b/g,'when you never led a lap')
+ for(let i=0;i<12;i++){
+   const m=clause.exec(text)
+   if(!m)break
+   const [,name,neg,tail]=m
+   const pos=tail.match(/^(start|finish) (?:(?:from|in|the|on|at) )*(outside (?:the )?top |top )?p?(\d+)\b/)
+   const laps=tail.match(/^(?:led|leads?|leading) (at least |more than |over |exactly |under |less than )?(\d+)(\+)? laps?\b/)
+   let match,label,test,invert
+   if(pos){
+     const k=pos[1]==='start'?'q':'f',n=+pos[3]
+     match=pos;label=pos[0];test=d=>d[k]!=null&&(pos[2]?pos[2].startsWith('outside')?d[k]>n:d[k]<=n:d[k]===n)
+   }else if(laps){
+     const n=+laps[2]
+     match=laps;label=laps[0];test=d=>laps[3]||laps[1]==='at least '?d.led>=n:/more|over/.test(laps[1])?d.led>n:/less|under/.test(laps[1])?d.led<n:d.led===n
+   }else{
+     const rule=tests.find(([re])=>re.test(tail))
+     if(rule){match=tail.match(rule[0]);[,label,test,invert]=rule}
+   }
+   if((!name&&/^races /.test(m[0]))||!match||(!names.has(name)&&label==='Raced')){clause.lastIndex=m.index+m[0].length-tail.length;continue}
+   apply(name,label,test,!!neg!==!!invert)
+   text=text.slice(0,m.index)+' '+tail.slice(match[0].length)
+   clause.lastIndex=m.index
+ }
+ return {data,text:text.trim().replace(/\s+/g,' ')}
+}
+// Check the original question before racing aliases and fuzzy matching.
+// Match whole terms so race, racing, and driver names remain searchable.
+const blockedTerms=[
+ 'gay','gayer','gayest','gayness','homosexual','homosexuality','lesbian','queer','same sex','homophobic','homophobia',
+ 'racist','racism','racial slur','racially motivated','racial discrimination','racial profiling','racial prejudice','racial hatred','racial stereotype','racially insensitive','racial superiority','race baiting','race war',
+ 'white supremacy','white supremacist','white power','master race','ku klux klan','kkk','neo nazi','heil hitler','ethnic cleansing','antisemitic','antisemitism',
+ 'nigger','nigga','niggar','niggah','niglet','niggro','nigguh','nigra','nig nog','wigger',
+ 'coon','darkie','darky','jigaboo','sambo','porch monkey','cotton picker','tar baby','golliwog',
+ 'chink','gook','zipperhead','ching chong','jap','slopehead','chinaman','slant eye',
+ 'spic','spick','wetback','beaner','greaseball','border hopper',
+ 'kike','heeb','hymie','yid','raghead','towelhead','sand nigger','camel jockey','paki',
+ 'redskin','injun','squaw','honky','honkey','cracker','whitey','kaffir',
+ 'fag','fagging','faggot','fagot','faggit','faggat','fagget','faggy','faggotry','fagboy','fagbag',
+ 'dyke','bulldyke','homo','homofag','queerboy','poofter','puffter',
+ 'batty boy','butt pirate','carpet muncher','pillow biter','maricon'
+]
+const separator='[^a-z0-9]*'
+const blockedPattern=new RegExp('(?:^|[^a-z0-9])(?:'+blockedTerms.map(term=>
+ [...term.replaceAll(' ','')].map((c,i,a)=>c+(c===a[i+1]?'':'+')).join(separator)
+).join('|')+")(?:s|es|'s)?(?=$|[^a-z0-9])")
+// Identify hostile statements without treating a nationality or a color alone as abuse.
+const groupWords='(?:black|white|asian|latino|latina|hispanic|mexican|african|arab|indian|chinese|japanese|jewish|jew|muslim|immigrant|brown|native american)s?(?: (?:people|drivers|guys|men|women|folks))?'
+const hostility=new RegExp('\\b(?:(?:hate|hates|kill|ban|deport|despise|get rid of|fuck) (?:all |the |those )*'+groupWords+'|'+groupWords+' (?:are |is )?(?:all )?(?:inferior|superior|stupid|animals|trash|subhuman|should die|should be banned|dont belong)|go back to (?:your|their) (?:own )?country)\\b')
+function flagged(raw){
+ const plain=raw.normalize('NFKD').toLowerCase().replace(/[\p{M}\p{Cf}]/gu,'')
+ const substitutions={'0':'o','1':'i','3':'e','4':'a','5':'s','6':'g','7':'t','9':'g','@':'a','$':'s','!':'i','|':'i','і':'i','а':'a','е':'e','о':'o','с':'c','ѕ':'s'}
+ const decoded=plain.replace(/!(?=\s|$)/g,' ').replace(/[01345679@$!|іаеосѕ]/g,c=>substitutions[c])
+ return [plain,decoded].some(value=>blockedPattern.test(value)||hostility.test(clean(value)))
+}
+function ask(data,raw,override={}){
+ if(flagged(raw))return {message:'Did Blam put you up to this?'}
+ const notes=[],filters=[]
+ const add=(title,fn,subject=false)=>filters.push({title,fn,subject})
+ const latest=Math.max(...data.map(d=>d.year))
+ let {text,found,excluded}=raceTerms(data,clean(raw.slice(0,1000).replace(/[’‘]/g,"'")))
+ for(const [from,to] of Object.entries(synonyms))text=text.replaceAll(' '+from+' ',' '+to+' ')
+ text=text.replace(/\b(?:time spent|spent (?:the )?(?:most )?time|time) (?:out |up )?(?:in )?front\b/g,'laps led').replace(/\b(?:from the back|from last place|from dead last)\b/g,'from last').replace(/\b(?:pole to win|pole conversion)\b/g,'wins from pole').replace(/\b(?:sucks?|sucked|trash|losers?|garbage|slowest)\b/g,'worst average finish').replace(/\b(?:goat|king|dominates?|dominant|owns?|unstoppable|cooks?|beast)\b/g,'most wins').replace(/\b(?:p|position) *(\d+) (?:on the grid|grid slot|on grid)\b/g,'start p$1').replace(/\b(?:lpas|lapz|lasp)\b/g,'laps').replace(/\b(?:leeds?|leed|ledd|leeding)\b/g,'led').replace(/\b(?:quali|qualify|qualified|qualifying|starting|start|grid|started) *p?(\d+)\b/g,'start p$1').replace(/\b(?:from|start) (?:the )?(?:rear|back)\b/g,'from last')
+ const dictionary=uniq(words.concat(data.flatMap(x=>clean(x.track+' '+x.driver).split(' '))))
+ text=text.trim().split(/\s+/).map(w=>{
+ if(w.length>=5&&!dictionary.includes(w)&&!['raced','racing','missed','remove','removed','whenever','after','before','starting','starts','loses','rounds','seasons','passing','passed','never','single','crown','gains','winner','number','leading','starting','leaders','coming','outside','every','racing','fewer','speed','ahead','start','front','times','since','place','driver','field','finisher','worse','better','times','lowest','streaks','outside','position','place','season','never','back','inside','either'].includes(w)){
+ const fix=dictionary.find(k=>k.length>=5&&near(w,k));if(fix)w=fix
+ }
+ const i=ord.indexOf(w),j=cardinal.indexOf(w)
+ return i>=0?i:j>=0?j:w
+ }).join(' ').replace(/(\d+)(st|nd|rd|th)\b/g,'$1').replace(/\b(?:group|gr|gt) *([1-4])\b/g,'gr $1')
+ .replace(/\b(?:this|current|latest) season\b/g,'season '+latest).replace(/\b(?:last|previous) season\b/g,'season '+(latest-1))
+ .replace(/\b(?:qual(?:i(?:fy(?:ing)?|fied|fying|s)?|ified)?|q|grid|start(?:s|ed|ing)?|line[ds]? up|roll(?:s|ed|ing)? off|took the green|off the grid)\b/g,'start')
+ .replace(/\b(?:finish(?:es|ed|ing)?|came home|ended up|crossed the line|placed|placing|came in|brought it home|winds? up)\b/g,'finish')
+ .replace(/\b(?:p(?:osition)?|pos|spot|place) *(\d+)\b/g,'p$1').replace(/\b(?:avg|mean)\b/g,'average')
+ .replace(/\b(?:on the box|on the rostrum|top three)\b/g,'podium').replace(/\b(?:victor(?:y|ies)|dubs?|won|winning|winners?|ws|takes? the checkered|took the checkered|checkered flags?)\b/g,'wins')
+ ;({data,text}=conditions(data,text,add,notes))
+ const has=re=>re.test(text),contains=w=>(' '+text+' ').includes(' '+w+' ')
+ const seasons=[...text.matchAll(/\b(?:s|season) *(\d+)\b/g)].map(m=>+m[1])
+ const span=text.match(/\b(?:seasons?|s) *(\d+) (?:through|to|thru|and|or|until) (?:s|season)? *(\d+)/)
+ if(span){const [,a,b]=span;add('Seasons '+a+'–'+b,d=>/and|or/.test(span[0])?[+a,+b].includes(d.year):d.year>=a&&d.year<=b)}
+ else if(seasons.length)add('S'+seasons.join(' / S'),d=>seasons.includes(d.year))
+ const round=text.match(/\b(?:r|round|race) *(\d+)\b/)
+ if(round)add('Round '+round[1],d=>d.round===+round[1])
+ const recent=text.match(/\b(?:last|recent|past) (\d+) (?:races|rounds|events)/)
+ if(recent)add('Last '+recent[1]+' races',d=>d.order>data.at(-1).order-Number(recent[1]))
+ else if(has(/\b(last|latest|most recent) race\b/))add('Latest race',d=>d.order===data.at(-1).order)
+ if(has(/crown jewel/))add('Crown jewels',d=>d.crown)
+ const matches=(key,allowShort=false)=>{
+ const labels=uniq(data.map(x=>x[key]).filter(Boolean))
+ const hit=labels.filter(l=>contains(clean(l))||allowShort&&clean(l).split(' ').some(w=>contains(w)&&labels.filter(y=>clean(y).split(' ').includes(w)).length===1))
+ if(hit.length)add(hit.join(' / '),d=>hit.includes(d[key]))
+ return hit
+ }
+ const named=matches('driver',true),club=matches('team',true)
+ for(const k of ['track','category','car']){
+ const omit=excluded[k]
+ if(omit.size)add('Excluding '+[...omit].join(' / '),d=>!omit.has(d[k]),true)
+ const hits=found[k]
+ if(!hits.size)continue
+ const title=[...hits].map(v=>v==='Porshe'?'Porsche':v).join(' / ')
+ add(title,d=>hits.has(d[k]),true)
+ }
+ text=text.replace(/\boutside (?:of )?(?:the )?top /g,'outside top ').replace(/\b(?:inside|within) (?:the )?top /g,'top ').replace(/\b(?:start|from) (?:the )?back\b/g,'from last').replace(/\b(?:from|start) (?:the )?(?:number|slot) /g,'start ')
+ const posPatterns=[
+ ['q',/\b(?:start|from|out of|off|began|beginning|begins?|leaving|in the start)\s+(?:(?:in|from|on|the|at|a|back|position|spot|place|of|p|outside|top|behind|row|number|worse than|better than|further than) +){0,6}p?(\d+)(\+)?\b/],
+ ['f',/\b(?:finish|placed|came|coming in|ended|ends|ending|taking|in)\s+(?:(?:in|the|at|a|spot|position|place|of|p|outside|top|behind|number|worse than|better than) +){0,5}p?(\d+)(\+)?\b/]]
+ let hasQ=false,hasF=false
+ function position(k,m){
+ const n=+m[1],v=m[0]
+ const op=/outside|behind|worse/.test(v)?'>':/better/.test(v)?'<':/top/.test(v)?'≤':v.includes('+')||text.includes(v+' or worse')||text.includes(v+' or lower')?'≥':text.includes(v+' or better')?'≤':'='
+ add((k==='q'?'Start ':'Finish ')+op+' P'+n,d=>d[k]!=null&&({'=':d[k]===n,'>':d[k]>n,'<':d[k]<n,'≤':d[k]<=n,'≥':d[k]>=n}[op]))
+ if(k==='q')hasQ=true;else hasF=true
+ }
+ const qm=text.match(posPatterns[0][1])||text.match(/\bp?(\d+)(?: place)? (?:start|on the start|in start)\b/)
+ if(qm)position('q',qm)
+ let rest=qm?text.replace(qm[0],' '):text
+ if(!qm&&has(/\b(?:wins?|podiums?|laps? led|fastest laps?) (?:from )?outside top \d+/)){
+ const outside=text.match(/outside top (\d+)/);position('q',outside);rest=rest.replace(outside[0],' ')
+ }
+ if(has(/\b(?:from|off|start|on) (?:the |on |from |in )*(?:pole|front row|last|dead last|the back|back of the pack)\b/)){
+ const row=has(/front row/),back=has(/last|back of/)
+ add(row?'Front row':back?'Last on grid':'From pole',d=>row?d.q&&d.q<=2:back?d.q===d.last:d.q===1);hasQ=true
+ }
+ const top=rest.match(/\b(outside |missed |no )?top *(\d+)/)
+ if(top)position('f',[(top[1]?'outside ':'')+'top '+top[2],top[2]])
+ const fm=rest.match(posPatterns[1][1])||rest.match(/\bp?(\d+)(?: place)? finish\b/)||rest.match(/\bp(\d+)\b/)
+ if(fm&&!hasF)position('f',fm)
+ if(has(/finish(?:ed)? (?:dead )?last|last place finish/)){add('Finished last',d=>d.f===d.last);hasF=true}
+ const countLed=rest.match(/\b(at least |over |more than |exactly )?(\d+)\+? laps? led\b/)
+ const lapLimit=text.match(/\b(?:led|leading|lead|leads) (?:at least |over |more than |exactly )?(\d+)\+? laps?/)
+ if(lapLimit||countLed){
+ const v=lapLimit?.[0]||countLed[0],n=+(lapLimit?.[1]||countLed[2])
+ add(v,d=>/at least|\+/.test(v)?d.led>=n:/over|more/.test(v)?d.led>n:d.led===n)
+ }
+ const noWin=has(/\b(?:without|no|didnt|did not|couldnt|never|failed to|but not|not) (?:a |the |any )?wins?\b|lost the race|didnt get the win|in (?:a )?loss|in losses|and lost|but lost|without winning/)
+ if(noWin)add('Didn’t win',d=>d.f!==1)
+ if(has(/without leading (?:the )?most/))add('No most-laps-led award',d=>!d.mll)
+ else if(has(/without (?:ever )?leading|(?:led|leading) (?:no|0) laps/))add('No laps led',d=>!d.led)
+ if(has(/(?:without|no|not from) (?:a |the )?pole/))add('Off pole',d=>!d.pole)
+ const avg=has(/\baverage|per (?:race|start)/),pct=has(/%|percent|rate|ratio|frequency|how often|proportion/),streak=has(/consecutive|streak|in a row|back to back|straight/)
+ const win=has(/\bwins?\b/)&&!noWin,pod=has(/podium|rostrum/),fl=has(/fast(?:est)? laps?|quickest laps?|purple laps?|\bfl\b/)
+ const laps=!has(/without leading/)&&has(/\bled\b|\blead(?:s|ing)?\b.*\blaps?\b|\blaps?\b.*\b(?:lead|leading|out front|up front|in front|in the lead|at the front)\b|time (?:out |in |up )?front|lap leaders?|front runn/)
+ const pole=has(/\bpoles?\b|\bpole sitters?\b/) && !hasQ&&!has(/without (?:a )?pole/)
+ let group=override.group||(has(/by (?:starting|start|qualifying|grid) position|which (?:start|starting) position/)?'q':has(/by finish position/)?'f':has(/by (?:car|class)|which car|what car|rank cars/)?'car':has(/by track|which track|what track|rank tracks|tracks with|by circuit/)?'track':has(/which season|by season|what season|season by season|best season/)?'season':has(/by team|which team|teams with|what team|constructors|rank teams/)?'team':has(/which race|what race|by race|rank races/)?'race':named.length===1&&!has(/by driver/)?'season':'driver')
+ const deepWin=win&&has(/(?:worst|lowest|deepest|furthest|farthest|further|farther|way) (?:back|start)|wins? from (?:furthest|farthest)/)
+ let key=deepWin?'grid':(countLed||lapLimit)&&has(/times|races|how often/)&&!win?'starts':has(/power (?:rank|rating)|\bpr\b/)?'power':has(/bonus (?:points|pts)/)?'bonus':has(/\bpoints\b|\bpts\b/)?'pts':has(/consistent|consistency|volatile|variation/)?'spread':
+ has(/net (?:positions|places|spots)|position change/)?'net':has(/lost (?:the )?(?:most )?(?:places|positions|spots)|(?:places|positions|spots) (?:lost|dropped)|chok|fell back|biggest drop|blew|bottl/)?'loss':
+ has(/gain|overtak|passed|passing|comeback|moved up|climb|made up|improv|charg(?:e|ing) through/)?'gain':
+ has(/different tracks|unique tracks|how many tracks|most tracks/)?'tracks':has(/different car|unique car|most classes/)?'cars':
+ has(/most laps led (?:awards|bonuses)|\bmll\b|races (?:leading|led) the most/)?'mll':
+ has(/races (?:with a lap led|led|leading)|led (?:at least )?(?:a|1) lap\b/)?'racesLed':
+ win&&(!laps||lapLimit||has(/wins? (?:while|after|when|without|with)/))?'wins':laps?'led':pod?'pods':fl?'fl':pole?'pole':
+ has(/invert|inversion/)?'invert':has(/laps (?:run|raced|completed)/)?'laps':has(/(?:best|worst|average|highest|lowest) (?:start|starter)|start average/)?'grid':
+ !hasF&&has(/finish|results|best driver|worst driver|best at|worst at/)?'finish':hasF||hasQ||has(/races|starts?|participat|appearances|competed|ran|entered/)?'starts':null
+ if(!key&&!override.key)notes.push('No clear statistic found. Ranked by wins as a starting point.')
+ key=override.key||key||'wins'
+ 
+ if(win&&key!=='wins'&&!override.key)add('Wins only',d=>d.f===1)
+ if(pod&&key!=='pods'&&!override.key)add('Podiums only',d=>d.f<=3)
+ if(fl&&key!=='fl'&&!override.key)add('Fastest lap',d=>d.fl)
+ if(has(/\b(?:led|leading) (?:a|any|some) laps?\b/)&&key!=='led')add('Led a lap',d=>d.led>0)
+ if(group==='team'){add('Assigned teams',d=>d.team);notes.push('Season 4 uses hypothetical teams. Season 5 uses the archive roster.')}
+ if(['gain','loss','net','grid'].includes(key)||group==='q')add('Qualifying recorded',d=>d.q)
+ if(key==='laps')add('Distance recorded',d=>d.laps)
+ if(key==='power')add('Rated races',d=>d.power!=null)
+ if(key==='gain'||key==='loss')notes.push('Measured from qualifying to finish. Individual passes aren’t recorded.')
+ if(key==='pts')notes.push('Race points include bonuses before championship drops.')
+ if(key==='spread')notes.push('Lower variation means more consistent finishes.')
+
+ let [label,read,defaultMode]=metrics[key],binary=['wins','pods','pole','fl','invert','mll','racesLed'].includes(key)
+ if(key==='starts'&&hasF&&(pct||streak)){
+ const pos=filters.find(f=>/^Finish/.test(f.title))
+ if(pos){filters.splice(filters.indexOf(pos),1);read=d=>+pos.fn(d);label=pos.title;binary=true}
+ }
+ const low=['finish','grid','spread'].includes(key)
+ const reverse=deepWin|| (low?has(/worst|highest|least consistent|volatile|terrible|awful/):has(/\b(?:fewest|(?<!at )least|lowest|worst|smallest|minimum total|less)\b/))
+ const asc=low?!reverse:reverse
+ const single=deepWin||has(/best comeback|biggest choke|\bsingle (?:race|event)|in (?:a|1) race|at once|biggest (?:gain|drop|comeback)/)
+ const mode=streak?'streak':pct&&binary?'rate':pct&&key==='led'?'share':single?(asc?'min':'max'):defaultMode||(avg?'avg':'sum')
+ const title=mode==='rate'?label+' %':mode==='share'?'Share of scheduled laps led':mode==='streak'?'Consecutive starts · '+label:single?'Single race · '+label.replace('Average ',''):mode==='avg'&&!defaultMode?label+' per start':key==='starts'&&hasF?'Matching finishes':label
+ const minimum=+(text.match(/(?:minimum|min|at least) (\d+)\+? (?:starts?|races?)|(\d+)\+ (?:starts?|races?)/)?.slice(1).find(Boolean)||1)
+ if(mode==='share')add('Known race distance',d=>d.laps)
+ const matched=data.filter(x=>filters.every(f=>f.fn(x)))
+ function rank(entries,min){
+ const map=new Map()
+ for(const r of entries){
+ const name=r[group];if(name==null||read(r)==null)continue
+ if(!map.has(name))map.set(name,[])
+ map.get(name).push(r)
+ }
+ const list=[]
+ for(const [name,rows] of map){
+ if(rows.length<min)continue
+ const vs=rows.map(read),sum=mode==='distinct'?0:vs.reduce((a,b)=>a+b,0)
+ let score=sum
+ if(mode==='rate')score=mean(vs)*100
+ if(mode==='share')score=100*sum/rows.reduce((a,b)=>a+b.laps,0)
+ if(mode==='avg')score=mean(vs)
+ if(mode==='sd'){const m=mean(vs);score=Math.sqrt(mean(vs.map(v=>(v-m)**2)))}
+ if(mode==='distinct')score=uniq(vs).length
+ if(mode==='max')score=Math.max(...vs)
+ if(mode==='min')score=Math.min(...vs)
+ if(mode==='streak'){
+ let run=0;score=0
+ for(const v of vs){run=v?run+1:0;score=Math.max(score,run)}
+ }
+ list.push({name,rows,score:+score.toFixed(4)})
+ }
+ list.sort((a,b)=>(asc?1:-1)*(a.score-b.score)||String(a.name).localeCompare(String(b.name)))
+ let last
+ for(const [i,r] of list.entries()){r.rank=last?.score===r.score?last.rank:i+1;last=r}
+ return list
+ }
+ let list=rank(matched,minimum),fallback=false
+ if(!list.length){
+ fallback=true
+ const usable=data.filter(d=>(!['gain','loss','net','grid'].includes(key)||d.q)&&(mode!=='share'||d.laps))
+ const subjects=filters.filter(f=>f.subject)
+ if(subjects.length)list=rank(usable.filter(d=>subjects.every(f=>f.fn(d))),1)
+ if(list.length){
+ notes.unshift('No exact matches. Showing all results for '+subjects.map(f=>f.title).join(' · ')+', with other filters removed.')
+ }else{
+ notes.unshift('No exact matches. Showing all available results for this statistic, without your filters.')
+ list=rank(usable,1)
+ }
+ }
+ if(!list.length&&data.length){
+ const alt=ask(data,'wins',{key:'wins',group:'driver'})
+ alt.notes=['That breakdown is unavailable. Showing overall wins.'];return alt
+ }
+ return {key,group,title,list,filters:filters.map(f=>f.title).concat(minimum>1?[minimum+'+ starts']:[]),notes,fallback,pct:['rate','share'].includes(mode),asc}
+}
+if(typeof module!=='undefined')module.exports=ask
+if(typeof window==='undefined')return
+window.mountGtoQuestions=load=>{
+ const host=document.querySelector('#ask-gto')
+ const ui=host.attachShadow({mode:'open'})
+ const examples=['Most laps led starting in P6','Wins in one-offs','Most laps led starting top 3 in gr4s','Best average finish at Daytona']
+ const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+ ui.innerHTML=`<link rel="stylesheet" href="ask.css?v=2"><section><header><h2>Ask GTO</h2><small>Race archive</small></header>
+ <form><div class="box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="M15 15L22 22"/></svg><input type="search" autocomplete="off" aria-label="Ask about GTO results" placeholder="Most laps led starting in P6" maxlength="1000" enterkeyhint="search"></div><button class="go">Rank it →</button></form>
+ <div class="samples">${examples.map(x=>'<button>'+x+'</button>').join('')}</div><div id="out" aria-live="polite"></div></section>`
+ const el=x=>ui.querySelector(x),out=el('#out'),input=el('input')
+ let data,query='',answer,override={},expanded=false
+ const options=(obj,v)=>Object.entries(obj).map(([k,l])=>'<option value="'+k+'" '+(v===k?'selected':'')+'>'+esc(Array.isArray(l)?l[0]:l)+'</option>').join('')
+ function run(){
+ data??=load()
+ answer=ask(data,query,override);expanded=false;render()
+ }
+ function render(){
+ if(answer.message){
+   const message=document.createElement('p')
+   message.className='note'
+   message.textContent=answer.message
+   out.replaceChildren(message)
+   return
+ }
+ const {list,group,key,notes,title,pct,filters,asc,fallback}=answer
+ const shown=expanded?list:list.slice(0,6)
+ const total=list.reduce((a,b)=>a+b.rows.length,0)
+ const fmt=x=>x.toLocaleString('en-US',{maximumFractionDigits:2})+(pct?'%':'')
+ out.innerHTML=`<div class="result"><header><h3>${esc(title)} ${asc?'↑':'↓'}</h3><button id="clear">Clear ×</button></header>
+ <p class="scope">${fallback?'Requested filters · ':''}${filters.length?filters.map(esc).join(' &nbsp;·&nbsp; '):'All seasons'} </p>
+ ${notes.map(n=>'<p class="note">'+esc(n)+'</p>').join('')}
+ <div class="adjust"><label>Rank <select id="group">${options(groups,group)}</select></label><label>By <select id="metric">${options(metrics,key)}</select></label></div>
+ <div class="summary">${total} race entries · Select a row to see the races</div>
+ <div class="line titles"><span>Rank</span><span>${groups[group]}</span><span>Starts</span><span>${esc(title)}</span></div>
+ ${shown.map(({name,score,rows,rank})=>`<details><summary class="line"><b>${rank}</b><strong>${esc(group==='q'||group==='f'?'P'+name:name)}</strong><span>${rows.length}</span><b>${fmt(score)}</b></summary><div class="breakdown">${rows.map(d=>`<a href="?season=${d.year}&round=${d.round}#results"><strong>${esc(d.race)} · ${esc(d.car==='Porshe'?'Porsche':d.car)} ↗</strong><span>${esc(d.driver)} · ${d.q?'P'+d.q:'—'} → P${d.f}${d.actual&&d.actual!==d.f?" (actual P"+d.actual+")":""} · ${d.led} led · ${d.pts} pts${d.fl?' · FL':''}${d.pole?' · Pole':''}</span></a>`).join('')}</div></details>`).join('')}
+ ${list.length>6?'<button id="more">'+(expanded?'Show top 6':'Show all '+list.length)+' ↕</button>':''}</div>`
+ el('#metric').onchange=e=>{override.key=e.target.value;run()}
+ el('#group').onchange=e=>{override.group=e.target.value;run()}
+ el('#clear').onclick=()=>{out.replaceChildren();input.value='';input.focus()}
+ if(el('#more'))el('#more').onclick=()=>{expanded=!expanded;render()}
+ }
+ function submit(){query=input.value;override={};input.blur();run()}
+ el('form').onsubmit=e=>{e.preventDefault();submit()}
+ el('.samples').onclick=e=>{if(e.target.tagName==='BUTTON'){input.value=e.target.textContent;submit()}}
+}
+})()
+
