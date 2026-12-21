@@ -3547,9 +3547,9 @@
     const card=(title,tag,body)=>'<article class="preview-card"><header><h2>'+title+'</h2><small>'+tag+'</small></header><div class="preview-card-body">'+body+'</div></article>';
     const finishers=last?season.drivers.map(d=>({name:d.name,position:d.results[last.index]?.position})).filter(d=>d.position>=1&&d.position<=homeSummaryLimit).sort((a,b)=>a.position-b.position):[];
     const results=last?card(season.id==='4'?'Season 4 finale':'Latest results',escape(previewLabel(last.race)),
-      '<ol>'+finishers.map(d=>'<li class="preview-card-row"><b>P'+d.position+'</b> '+escape(d.name)+'</li>').join('')+'</ol><a href="#results" data-preview-round="'+getScheduleRounds(season).findIndex(r=>r.index===last.index)+'">Full race results</a>'):'';
+      '<ol>'+finishers.map(d=>'<li class="preview-card-row"><b>P'+d.position+'</b> '+driverLabel(d.name)+'</li>').join('')+'</ol><a href="#results" data-preview-round="'+getScheduleRounds(season).findIndex(r=>r.index===last.index)+'">Full race results</a>'):'';
     const championship=leaders.length?card(next?'Championship standings':'Final championship',drops?'With drops':'Full points',
-      '<ol>'+leaders.map(d=>'<li class="preview-card-row"><b>P'+d.championshipPosition+'</b> '+escape(d.name)+'<span class="score">'+number.format(d.points)+'</span></li>').join('')+'</ol><a href="#standings">Full standings</a>'):'';
+      '<ol>'+leaders.map(d=>'<li class="preview-card-row"><b>P'+d.championshipPosition+'</b> '+driverLabel(d.name)+'<span class="score">'+number.format(d.points)+'</span></li>').join('')+'</ol><a href="#standings">Full standings</a>'):'';
     const upcoming=next?card('Next race','Round '+(next.index+1),'<div class="preview-card-row">'+escape(previewLabel(next.race))+'</div><p>Time TBD</p><a href="#schedule">Full season schedule</a>'):'';
     previewHome.innerHTML=upcoming+results+championship+(!last?card('Results','Not posted','<p>Race results and championship standings will appear once rounds are recorded.</p><a href="#results">Open Race Center</a>'):'');
   }
