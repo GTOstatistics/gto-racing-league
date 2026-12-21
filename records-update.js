@@ -2,10 +2,10 @@
   'use strict';
   const ordinal = n => ['','1st','2nd','3rd','4th','5th'][n] || n + 'th';
   const rank = (value, values) => 1 + values.filter(other => other > value).length;
-  const collect = (seasons, trackName, limit = 6) => {
+  const collect = (seasons, trackName, limit = 6, displayDriverName = name => name) => {
     const races = seasons.flatMap(season => season.races.map((race, roundIndex) => ({
       season, race, roundIndex,
-      drivers: season.drivers.map(driver => ({name:driver.name, ...driver.results[roundIndex]}))
+      drivers: season.drivers.map(driver => ({name:displayDriverName(driver.name), ...driver.results[roundIndex]}))
         .filter(entry => Number.isInteger(entry.position) && entry.position > 0)
     })).filter(event => event.drivers.length));
     const latest = races.at(-1);
