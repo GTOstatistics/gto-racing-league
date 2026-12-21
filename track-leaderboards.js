@@ -54,22 +54,30 @@
     return {trackRows, driverRows};
   }
 
+  function rankOverall(rounds, getRacePowerRankings, getParticipationFactor) {
+    const byDriver = new Map();
+    for (const {season, race, roundIndex} of rounds) {
+      const includeFastestLap = !excludesFastestLap(trackName(race));
+      const results = getRacePowerRankings(season, {race, index:roundIndex}, {includeFastestLap});
+      for (const {name, overall, metrics} of results) {
+        if (!positive(metrics.finish) || !Number.isFinite(overall)) continue;
+        if (!byDriver.has(name)) byDriver.set(name, []);
+        byDriver.get(name).push({season, race, roundIndex, rating:overall});
+      }
+    }
+    return [...byDriver].map(([name, ratings]) => {
+      const starts = ratings.length;
+      const factor = getParticipationFactor(starts, rounds.length);
+      return {name, starts, factor, ratings, score:mean(ratings.map(row => row.rating)) * factor};
+    }).sort((a, b) => b.score - a.score || b.starts - a.starts || a.name.localeCompare(b.name));
+  }
+
   function withOverall(archive, getRacePowerRankings, getParticipationFactor) {
     const trackRows=archive.trackRows.map(track=>{
-      const fastestLapExcluded=excludesFastestLap(track.name);
-      const byDriver=new Map();
-      for(const {season,race,roundIndex} of track.rounds){
-        const results=getRacePowerRankings(season,{race,index:roundIndex},{includeFastestLap:!fastestLapExcluded});
-        for(const {name,overall,metrics} of results){
-          if(!positive(metrics.finish)||!Number.isFinite(overall)) continue;
-          if(!byDriver.has(name)) byDriver.set(name,[]);
-          byDriver.get(name).push(overall);
-        }
-      }
-      const overallLeaders=[...byDriver].map(([name,ratings])=>({
-        name, starts:ratings.length, score:mean(ratings)*getParticipationFactor(ratings.length,track.races)
-      })).sort((a,b)=>b.score-a.score||b.starts-a.starts||a.name.localeCompare(b.name)).slice(0,5);
-      return {...track, overall:overallLeaders[0]?.score??null, overallLeaders, fastestLapExcluded};
+      const overallStandings = rankOverall(track.rounds, getRacePowerRankings, getParticipationFactor);
+      const overallLeaders = overallStandings.slice(0, 5);
+      return {...track, overall:overallLeaders[0]?.score??null, overallStandings, overallLeaders,
+        fastestLapExcluded:excludesFastestLap(track.name)};
     });
     const byDriver = new Map(archive.driverRows.map(driver => [
       driver.name, {...driver, led:0, top3:0, top5:0}
@@ -84,5 +92,5 @@
     }
     return {...archive,trackRows,driverRows:[...byDriver.values()]};
   }
-  window.GTO_TRACK_STATS = {trackName, build, withOverall};
+  window.GTO_TRACK_STATS = {trackName, build, rankOverall, withOverall};
 })();

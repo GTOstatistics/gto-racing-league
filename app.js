@@ -1,6 +1,6 @@
 (() => {
   const { seasons, pointsSystem } = window.GTO_DATA;
-  const state = { seasonIndex: getDefaultSeasonIndex(), explicitSeason: false, roundIndex: 0, sortKey: 'championshipPosition', sortDirection: 'asc', selectedDriver: null, profileSummarySortKey: 'seasonIndex', profileSummarySortDirection: 'desc', profileH2HSortKey: 'raceMeetings', profileH2HSortDirection: 'desc', profileCarSortKey: 'avgFinish', profileCarSortDirection: 'asc', profileLogSortKey: 'seasonIndex', profileLogSortDirection: 'desc', recordType: 'race', recordPosition: '1', carClass: null, carSortKey: 'points', carSortDirection: 'desc', leadPeriod: 'overall', leadSortKey: 'percentage', leadSortDirection: 'desc', trackSortKey: 'wins', trackSortDirection: 'desc' };
+  const state = { seasonIndex: getDefaultSeasonIndex(), explicitSeason: false, roundIndex: 0, sortKey: 'championshipPosition', sortDirection: 'asc', selectedDriver: null, profileSummarySortKey: 'seasonIndex', profileSummarySortDirection: 'desc', profileH2HSortKey: 'raceMeetings', profileH2HSortDirection: 'desc', profileCarSortKey: 'avgFinish', profileCarSortDirection: 'asc', profileLogSortKey: 'seasonIndex', profileLogSortDirection: 'desc', recordType: 'race', recordPosition: '1', carClass: null, carSortKey: 'overall', carSortDirection: 'desc', leadPeriod: 'overall', leadSortKey: 'percentage', leadSortDirection: 'desc', trackSortKey: 'overall', trackSortDirection: 'desc' };
   // A schedule alone does not mean Season 5 has started.
   function getDefaultSeasonIndex() {
     const season5 = seasons.findIndex((season) => season.id === '5');
@@ -23,7 +23,7 @@
     pointsSystem: document.querySelector('#points-system'),
   };
   const number = new Intl.NumberFormat('en-US');
-  const sortDefaults = { championshipPosition: 'asc', name: 'asc', points: 'desc', totalBonusPoints: 'desc', invertPoints: 'desc', wins: 'desc', podiums: 'desc', poles: 'desc', fastestLaps: 'desc', completed: 'desc', avgFinish: 'asc', avgQualifying: 'asc', lapsLed: 'desc', lapsLedPercentage: 'desc' };
+  const sortDefaults = { championshipPosition: 'asc', name: 'asc', overall: 'desc', points: 'desc', totalBonusPoints: 'desc', invertPoints: 'desc', wins: 'desc', podiums: 'desc', poles: 'desc', fastestLaps: 'desc', completed: 'desc', avgFinish: 'asc', avgQualifying: 'asc', lapsLed: 'desc', lapsLedPercentage: 'desc' };
   const sortLabels = { championshipPosition: 'championship position', name: 'driver', points: 'points', totalBonusPoints: 'total bonus points', invertPoints: 'invert points', wins: 'wins', podiums: 'podiums', poles: 'pole positions', fastestLaps: 'fastest laps', completed: 'starts', avgFinish: 'average finish', avgQualifying: 'average qualifying position', lapsLed: 'laps led', lapsLedPercentage: 'laps led percentage' };
   const escapeHtml = (value) => String(value).replace(/[&<>'"]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[character]));
   const position = (value) => value === null || value === undefined ? '—' : `P${value}`;
@@ -252,7 +252,7 @@
       if (aValue === null || aValue === undefined) return bValue === null || bValue === undefined ? a.name.localeCompare(b.name) : 1;
       if (bValue === null || bValue === undefined) return -1;
       const comparison = typeof aValue === 'string' ? aValue.localeCompare(bValue) : aValue - bValue;
-      return comparison * (state.carSortDirection === 'asc' ? 1 : -1) || a.name.localeCompare(b.name);
+      return comparison * (state.carSortDirection === 'asc' ? 1 : -1) || (state.carSortKey === 'overall' ? b.completed.length - a.completed.length : 0) || a.name.localeCompare(b.name);
     });
   }
   function carSortHeader(label, key) {
@@ -263,15 +263,20 @@
     if (!classes.includes(state.carClass)) state.carClass = classes[0] || 'One-off';
     elements.carClassTabs.innerHTML = classes.map((carClass) => `<button class="car-class-tab" type="button" role="tab" data-car-class="${escapeHtml(carClass)}" aria-selected="${carClass === state.carClass}">${escapeHtml(carClass)}</button>`).join('');
     const rounds = seasons.flatMap((season) => getArchiveRounds(season).filter(({ race }) => getCarClass(race) === state.carClass).map(({ race, index }) => ({ season, race, index })));
+    const overall = window.GTO_TRACK_STATS.rankOverall(
+      rounds.filter(({season, index}) => season.drivers.some(driver => driver.results[index]?.position > 0))
+        .map(({season, race, index}) => ({season, race, roundIndex:index})),
+      getRacePowerRankings, getParticipationFactor);
+    const byName = new Map(overall.map(row => [row.name, row]));
     const standings = getCareerDrivers().map((driver) => {
       const entries = driver.entries.filter((entry) => getCarClass(entry.race) === state.carClass);
-      return { ...driver, ...getStats(entries), ...getParticipationLapStats(entries) };
+      return { ...driver, ...getStats(entries), ...getParticipationLapStats(entries), overall:byName.get(driver.name)?.score ?? null };
     }).filter((driver) => driver.completed.length).sort((a, b) => b.points - a.points || b.wins - a.wins || a.avgFinish - b.avgFinish || a.name.localeCompare(b.name));
-    const leader = standings[0]; const sorted = sortCarStandings(standings);
+    const leader = overall[0]; const sorted = sortCarStandings(standings);
     const eventList = rounds.map(({ season, race, index }) => `${escapeHtml(season.name)} R${index + 1} - ${enhCrownJewelName(race)}`).join(' <span aria-hidden="true">/</span> ');
-    elements.carClassContent.innerHTML = `<div class="car-class-header"><div><p class="eyebrow">${escapeHtml(state.carClass)} all-time programme</p><h3>${rounds.length} round${rounds.length === 1 ? '' : 's'} in ${escapeHtml(state.carClass)}</h3><p>${eventList}</p></div><div class="car-class-leader"><span>Class leader</span><strong>${leader ? driverLink(leader.name, 'record-driver-link') : '—'}</strong><small>${leader ? `${number.format(leader.points)} pts - ${leader.wins} win${leader.wins === 1 ? '' : 's'}` : 'No classified starts'}</small></div></div><div class="table-shell car-class-table-shell"><table class="car-class-table"><thead><tr><th>Order</th>${carSortHeader('Driver', 'name')}${carSortHeader('Points', 'points')}${carSortHeader('Wins', 'wins')}${carSortHeader('Podiums', 'podiums')}${carSortHeader('Poles', 'poles')}${carSortHeader('Fastest laps', 'fastestLaps')}${carSortHeader('Starts', 'completed')}${carSortHeader('Avg. finish', 'avgFinish')}${carSortHeader('Avg. qualifying', 'avgQualifying')}${carSortHeader('Laps led', 'lapsLed')}${carSortHeader('Laps led %', 'lapsLedPercentage')}</tr></thead><tbody>${sorted.map((driver, index) => `<tr><td class="standing-rank ${index < 3 ? 'top-three' : ''}">${String(index + 1).padStart(2, '0')}</td><td>${driverLink(driver.name, 'record-driver-link')}</td><td class="record-total">${number.format(driver.points)}</td><td>${driver.wins || '—'}</td><td>${driver.podiums || '—'}</td><td>${driver.poles || '—'}</td><td>${driver.fastestLaps || '—'}</td><td>${driver.completed.length}</td><td>${average(driver.avgFinish)}</td><td>${average(driver.avgQualifying)}</td><td>${driver.lapsLed || '—'}</td><td class="lap-led-percent">${driver.lapsLedPercentage === null ? '—' : `${driver.lapsLedPercentage.toFixed(1)}%`}</td></tr>`).join('') || '<tr><td colspan="12">No classified results in this car class.</td></tr>'}</tbody></table></div>`;
+    elements.carClassContent.innerHTML = `<div class="car-class-header"><div><p class="eyebrow">${escapeHtml(state.carClass)} all-time programme</p><h3>${rounds.length} round${rounds.length === 1 ? '' : 's'} in ${escapeHtml(state.carClass)}</h3><p>${eventList}</p></div><div class="car-class-leader"><span>Class leader</span><strong>${leader ? driverLink(leader.name, 'record-driver-link') : '—'}</strong><small>${leader ? `${powerScore(leader.score)} Overall` : 'No classified starts'}</small></div></div><p class="profile-filter-note">Overall averages race ratings in this class, adjusted for participation. The highest Overall is the class leader.</p><div class="table-shell car-class-table-shell"><table class="car-class-table"><thead><tr><th>Order</th>${carSortHeader('Driver', 'name')}${carSortHeader('Overall', 'overall')}${carSortHeader('Points', 'points')}${carSortHeader('Wins', 'wins')}${carSortHeader('Podiums', 'podiums')}${carSortHeader('Poles', 'poles')}${carSortHeader('Fastest laps', 'fastestLaps')}${carSortHeader('Starts', 'completed')}${carSortHeader('Avg. finish', 'avgFinish')}${carSortHeader('Avg. qualifying', 'avgQualifying')}${carSortHeader('Laps led', 'lapsLed')}${carSortHeader('Laps led %', 'lapsLedPercentage')}</tr></thead><tbody>${sorted.map((driver, index) => `<tr><td class="standing-rank ${index < 3 ? 'top-three' : ''}">${String(index + 1).padStart(2, '0')}</td><td>${driverLink(driver.name, 'record-driver-link')}</td><td>${powerScore(driver.overall)}</td><td class="record-total">${number.format(driver.points)}</td><td>${driver.wins || '—'}</td><td>${driver.podiums || '—'}</td><td>${driver.poles || '—'}</td><td>${driver.fastestLaps || '—'}</td><td>${driver.completed.length}</td><td>${average(driver.avgFinish)}</td><td>${average(driver.avgQualifying)}</td><td>${driver.lapsLed || '—'}</td><td class="lap-led-percent">${driver.lapsLedPercentage === null ? '—' : `${driver.lapsLedPercentage.toFixed(1)}%`}</td></tr>`).join('') || '<tr><td colspan="13">No classified results in this car class.</td></tr>'}</tbody></table></div>`;
     wireLeaderboardStats(elements.carClassContent.querySelector('table'), 'cars', state.carClass, sorted, 'data-car-sort-key',
-      (driver,key) => leaderboardDriverItems(driver.entries.filter(entry => getCarClass(entry.race) === state.carClass),key,'cars'));
+      (driver,key) => key === 'overall' ? overallLeaderboardItems(byName.get(driver.name), 'Car Overall') : leaderboardDriverItems(driver.entries.filter(entry => getCarClass(entry.race) === state.carClass),key,'cars'));
   }
   function renderStandings(standings) {
     const sorted = sortStandings(standings); const leaderPoints = standings[0]?.points || 1;
@@ -934,18 +939,16 @@
     else selections.delete(scope);
   }
 
+  function overallLeaderboardItems(driver, label) {
+    return driver ? {
+      note: label + ' uses the average race rating × ' + driver.factor.toFixed(3) + ' participation factor.',
+      items: driver.ratings.map(({season, race, roundIndex, rating}) =>
+        leaderboardRaceItem(season, race, roundIndex, rating.toFixed(1) + ' race rating'))
+    } : [];
+  }
+
   function circuitLeaderboardItems(track, key, driverName) {
-    if (key === 'overall') {
-      const driver = track.overallLeaders.find(driver => driver.name === driverName);
-      return {
-        note: driver ? 'Track Overall uses the average race rating × ' + getParticipationFactor(driver.starts, track.races).toFixed(3) + ' participation factor.' : '',
-        items: track.rounds.flatMap(({season, race, roundIndex}) => {
-          const row = getRacePowerRankings(season, {race,index:roundIndex}, {includeFastestLap:!track.fastestLapExcluded})
-            .find(entry => entry.name === driverName && Number(entry.metrics.finish) > 0 && Number.isFinite(entry.overall));
-          return row ? [leaderboardRaceItem(season, race, roundIndex, row.overall.toFixed(1) + ' race rating')] : [];
-        })
-      };
-    }
+    if (key === 'overall') return overallLeaderboardItems(track.overallStandings.find(row => row.name === driverName), 'Track Overall');
     return track.rounds.flatMap(({season,race,roundIndex}) => {
       const finishers = season.drivers.filter(driver => enhResultHasFinish(driver.results[roundIndex]));
       let value;
@@ -1736,7 +1739,7 @@
   function enhTrackRows(track) {
     return trackArchive.trackRows.find(row=>row.name===track)?.rounds ?? [];
   }
-  const trackSortDefaults = { driver: 'asc', starts: 'desc', wins: 'desc', podiums: 'desc', poles: 'desc', fastestLaps: 'desc', lapsLed: 'desc', avgFinish: 'asc', avgQualifying: 'asc' };
+  const trackSortDefaults = { driver: 'asc', overall: 'desc', starts: 'desc', wins: 'desc', podiums: 'desc', poles: 'desc', fastestLaps: 'desc', lapsLed: 'desc', avgFinish: 'asc', avgQualifying: 'asc' };
   function trackSortHeader(label, key) {
     const active = state.trackSortKey === key;
     return '<th><button class="sort-button" type="button" data-track-sort-key="' + key + '" aria-pressed="' + active + '">' + label + ' <span class="sort-icon" aria-hidden="true">' + (active ? (state.trackSortDirection === 'asc' ? '↑' : '↓') : '↕︎') + '</span></button></th>';
@@ -1747,7 +1750,7 @@
       if (aValue === null || aValue === undefined) return bValue === null || bValue === undefined ? a.driver.localeCompare(b.driver) : 1;
       if (bValue === null || bValue === undefined) return -1;
       const comparison = typeof aValue === 'string' ? aValue.localeCompare(bValue) : aValue - bValue;
-      return comparison * (state.trackSortDirection === 'asc' ? 1 : -1) || a.driver.localeCompare(b.driver);
+      return comparison * (state.trackSortDirection === 'asc' ? 1 : -1) || (state.trackSortKey === 'overall' ? b.starts - a.starts : 0) || a.driver.localeCompare(b.driver);
     });
   }
   function trackArchiveSeasons(rounds) {
@@ -1879,10 +1882,12 @@
     if (!state.selectedTrack || !tracks.includes(state.selectedTrack)) state.selectedTrack = tracks[0] || '';
     elements.trackHistoryControls.innerHTML = '<label class="track-picker">Choose track<select data-track-select>' + tracks.map((track) => '<option value="' + escapeHtml(track) + '"' + (track === state.selectedTrack ? ' selected' : '') + '>' + escapeHtml(track) + '</option>').join('') + '</select></label>';
     const rounds = enhTrackRows(state.selectedTrack);
+    const track = trackArchive.trackRows.find(row => row.name === state.selectedTrack);
+    const byName = new Map((track?.overallStandings ?? []).map(row => [row.name, row]));
     const entries = enhAllEntries().filter((entry) => trackHistoryName(entry.race) === state.selectedTrack);
     const driverRows = enhCareerNames().map((name) => {
       const stats = getStats(entries.filter((entry) => entry.name === name).map((entry) => entry.result));
-      return { driver: name, ...stats, starts: stats.completed.length };
+      return { driver: name, ...stats, starts: stats.completed.length, overall:byName.get(name)?.score ?? null };
     }).filter((row) => row.starts).sort((a, b) => b.wins - a.wins || b.podiums - a.podiums || (a.avgFinish || 999) - (b.avgFinish || 999) || a.driver.localeCompare(b.driver));
     const sortedDriverRows = sortTrackRows(driverRows);
     const winners = rounds.map((round) => round.season.drivers.find((driver) => driver.results[round.roundIndex]?.position === 1)).filter(Boolean);
@@ -1903,10 +1908,10 @@
       stat('Best average qualifying', bestQualifying ? driverLink(bestQualifying.driver, 'record-driver-link') + ' · ' + average(bestQualifying.avgQualifying) : '—') +
       stat('Different winners', new Set(winners.map((winner) => winner.name)).size) +
       stat('Winner average start', winningStarts.length ? average(winningStarts.reduce((sum, value) => sum + value, 0) / winningStarts.length) : '—') +
-      '</div></section><section class="profile-panel"><div class="panel-title"><div><p class="eyebrow">Track standings</p><h3>Driver history at ' + escapeHtml(state.selectedTrack) + '</h3></div><p>Click a column heading to sort. Classified results only.</p></div><div class="mini-table-shell"><table class="profile-table"><thead><tr>' + trackSortHeader('Driver', 'driver') + trackSortHeader('Starts', 'starts') + trackSortHeader('Wins', 'wins') + trackSortHeader('Podiums', 'podiums') + trackSortHeader('Poles', 'poles') + trackSortHeader('Fastest laps', 'fastestLaps') + trackSortHeader('Laps led', 'lapsLed') + trackSortHeader('Avg. finish', 'avgFinish') + trackSortHeader('Avg. qualifying', 'avgQualifying') + '</tr></thead><tbody>' + sortedDriverRows.map((row) => '<tr><td>' + driverLink(row.driver, 'record-driver-link') + '</td><td>' + row.starts + '</td><td>' + (row.wins || '—') + '</td><td>' + (row.podiums || '—') + '</td><td>' + (row.poles || '—') + '</td><td>' + (row.fastestLaps || '—') + '</td><td>' + (row.lapsLed || '—') + '</td><td>' + average(row.avgFinish) + '</td><td>' + average(row.avgQualifying) + '</td></tr>').join('') + '</tbody></table></div></section>' + renderTrackRaceArchive(rounds, state.selectedTrack);
+      '</div></section><section class="profile-panel"><div class="panel-title"><div><p class="eyebrow">Track standings</p><h3>Driver history at ' + escapeHtml(state.selectedTrack) + '</h3></div><p>Overall is the rating used to determine the track leader. Click a column heading to sort.</p></div><div class="mini-table-shell"><table class="profile-table"><thead><tr>' + trackSortHeader('Driver', 'driver') + trackSortHeader('Overall', 'overall') + trackSortHeader('Starts', 'starts') + trackSortHeader('Wins', 'wins') + trackSortHeader('Podiums', 'podiums') + trackSortHeader('Poles', 'poles') + trackSortHeader('Fastest laps', 'fastestLaps') + trackSortHeader('Laps led', 'lapsLed') + trackSortHeader('Avg. finish', 'avgFinish') + trackSortHeader('Avg. qualifying', 'avgQualifying') + '</tr></thead><tbody>' + sortedDriverRows.map((row) => '<tr><td>' + driverLink(row.driver, 'record-driver-link') + '</td><td>' + powerScore(row.overall) + '</td><td>' + row.starts + '</td><td>' + (row.wins || '—') + '</td><td>' + (row.podiums || '—') + '</td><td>' + (row.poles || '—') + '</td><td>' + (row.fastestLaps || '—') + '</td><td>' + (row.lapsLed || '—') + '</td><td>' + average(row.avgFinish) + '</td><td>' + average(row.avgQualifying) + '</td></tr>').join('') + '</tbody></table></div></section>' + renderTrackRaceArchive(rounds, state.selectedTrack);
     wireLeaderboardStats(elements.trackHistoryContent.querySelector('table'), 'track-detail', state.selectedTrack,
       sortedDriverRows.map(row => ({name:row.driver})), 'data-track-sort-key',
-      (driver,key) => leaderboardDriverItems(entries.filter(entry => entry.name === driver.name)
+      (driver,key) => key === 'overall' ? overallLeaderboardItems(byName.get(driver.name), 'Track Overall') : leaderboardDriverItems(entries.filter(entry => entry.name === driver.name)
         .map(entry => ({...entry.result,season:entry.season,race:entry.race,roundIndex:entry.roundIndex})),key,'track'));
   }
   function enhFacts() {
