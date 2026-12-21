@@ -794,6 +794,19 @@
   function leaderboardNumber(value, unit) {
     return number.format(value) + ' ' + unit + (value === 1 ? '' : 's');
   }
+  function standingsRacePointComponents(entry, season) {
+    const position = Number(entry.position);
+    const finishPoints = raceFinishPoints(entry, season);
+    const finishLabel = position > 0 ? 'P' + position + ' finish' : (finishPoints ? 'Recorded race points' : 'No classified finish');
+    const bonuses = getChampionshipBonus(entry, season);
+    return [
+      [finishLabel, finishPoints],
+      ...[
+        ['Pole', bonuses.polePoints], ['Fastest lap', bonuses.fastestLapPoints],
+        ['Most laps led', bonuses.lapsLedPoints], ['Field inversion', bonuses.invertPoints]
+      ].filter(([, points]) => points > 0)
+    ];
+  }
   function leaderboardDriverRaceValue(key, entry, scope) {
     const classified = enhResultHasFinish(entry);
     const qualified = enhResultHasQualifying(entry);
@@ -812,7 +825,12 @@
       case 'lapsLedPercentage': return classified && laps > 0 ? led + ' of ' + laps + ' laps led' : null;
       case 'points': {
         const points = scope === 'standings' ? entry.championshipPoints : entry.points;
-        return (classified || points > 0) ? leaderboardNumber(points || 0,'point') : null;
+        if (!classified && !(points > 0)) return null;
+        const total = leaderboardNumber(points || 0, 'point');
+        return scope === 'standings'
+          ? total + ' · ' + standingsRacePointComponents(entry, entry.season)
+            .map(([label, value]) => label + ' = ' + number.format(value)).join(', ')
+          : total;
       }
       case 'totalBonusPoints': {
         if (!entry.totalBonusPoints) return null;
