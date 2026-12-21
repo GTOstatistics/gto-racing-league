@@ -298,3 +298,14 @@ a:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid #ffc
 .records-update-card a { margin-top: auto; font-size: .875rem; font-weight: 700; text-decoration: underline; overflow-wrap: anywhere; }
 @media(max-width:950px){.records-update-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:540px){.records-update-grid{grid-template-columns:1fr}}
+
+/* Race replays are optional so results without a match stay uncluttered. */
+.race-replay-links { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .55rem; }
+.race-replay-link {
+  display: inline-flex; align-items: center; min-height: 44px; box-sizing: border-box;
+  padding: .35rem .75rem; border: 1px solid currentColor; border-radius: .5rem;
+  color: var(--ink); font-size: .875rem; font-weight: 750; text-decoration: underline;
+  text-underline-offset: .15em;
+}
+.race-replay-link:hover { background: var(--surface-strong); }
+.race-replay-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }

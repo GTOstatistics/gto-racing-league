@@ -1751,6 +1751,39 @@
     });
     body.append(...rows);
   }
+  // Official full-race uploads, keyed by season and the original round number.
+  // Clips, exhibition races, and unverified matches do not get result links.
+  const raceReplayIds = {
+    // Several Season 1 video titles have an off-by-one round; match by track and class.
+    '1:1': ['puUJBlhDYns'], '1:2': ['1ACI7wrWuf0'], '1:3': ['1KDNfY1ZUpE'],
+    '1:4': ['sU_DWDlETHk'], '1:5': ['zg9-1GV2ogg'], '1:6': ['yH_s_LVu18k'],
+    '1:7': ['5aulHtzf8es'], '1:8': ['UHGFMNsi3lU'], '1:9': ['uQcQogDZYXM'],
+    '1:10': ['YN80T5-u_FQ'],
+    '2:1': ['h7YgEZr5qWY'], '2:2': ['GrnBrGbn9qY'], '2:3': ['JRWBdw2qoxA'],
+    '2:4': ['jerGYN80YpA'], '2:5': ['n7BfJ0GTWUo'], '2:6': ['pcGUjYaiQW4'],
+    '2:7': ['UznFWCOKut0'], '2:8': ['oy0yEKbCy18'], '2:9': ['etEzy8c-oOw'],
+    '2:10': ['YyVWAKQjL0c'], '2:11': ['2fGMU7qzBJs'], '2:12': ['YkTYNekwJ-U'],
+    '3:1': ['CzMZCN_6wkg'], '3:2': ['P06m5zDTWdY'], '3:3': ['z4r0UrgjB64'],
+    '3:4': ['euA5todRgjY'], '3:5': ['1xPHG0ElcKU'], '3:6': ['_vQxoQyZrsg', 'BQtdVciUo5Y'],
+    '3:7': ['ntnCviZ367g'], '3:8': ['e5GKC7glTz4'], '3:9': ['yCha6QEv88k'],
+    '3:10': ['nyoSKEp0RTA'], '3:11': ['e3dC-pH1Hds'], '3:12': ['H2wA5cfyzxo'],
+    '3:13': ['pfZyl4hjHCs'], '3:14': ['jeN-Lr03ycg'],
+    '4:1': ['H1KqYlEyfkA'], '4:2': ['r_PHvKCSUxg'], '4:3': ['GtB2YHk-eRI'],
+    '4:4': ['avhszeq9l5o'], '4:5': ['uP4tWFzoz2M'], '4:6': ['3OfARjKv64o', 'vKoVllKW0fw'],
+    '4:7': ['aksAeU67eFc'], '4:8': ['ofjLezDEYq8'], '4:9': ['sJdu_-vSEow'],
+    '4:10': ['a9rHx0rQa6Q'], '4:11': ['9IcbkGfu0Yw'], '4:12': ['IXEg65CXAWE'],
+    '4:13': ['t_IIsXg2Ytc'], '4:14': ['FXYsK5Ql1Xs'],
+    '5:1': ['AsoKlmX-WS8']
+  };
+  function renderRaceReplayLinks(season, roundIndex) {
+    const ids = raceReplayIds[season.id + ':' + (roundIndex + 1)];
+    if (!ids?.length) return '';
+    return '<div class="race-replay-links">' + ids.map((id, i) => {
+      const label = 'Watch on YouTube' + (ids.length > 1 ? ' · Part ' + (i + 1) : '');
+      return '<a class="race-replay-link" href="https://www.youtube.com/watch?v=' + encodeURIComponent(id) +
+        '" target="_blank" rel="noopener noreferrer">' + label + '</a>';
+    }).join('') + '</div>';
+  }
   function renderInlineTrackRounds(rounds, selectedSeason) {
     const shown = rounds.filter(({ season }) => selectedSeason === 'all' || season.id === selectedSeason)
       .sort((a, b) => b.seasonIndex - a.seasonIndex || a.roundIndex - b.roundIndex);
@@ -1787,7 +1820,7 @@
       const laps = getRoundLaps(race);
       return '<article class="track-race-result"><header><p class="eyebrow">' + escapeHtml(season.name) +
         ' · Round ' + (roundIndex + 1) + (laps ? ' · ' + laps + ' laps' : '') + '</p><h4>' + escapeHtml(race.name) +
-        '</h4></header><div class="mini-table-shell"><table class="profile-table" aria-label="' + escapeHtml(title) +
+        '</h4>' + renderRaceReplayLinks(season, roundIndex) + '</header><div class="mini-table-shell"><table class="profile-table" aria-label="' + escapeHtml(title) +
         '"><thead><tr>' + headers.map(inlineRaceSortHeader).join('') +
         '</tr></thead><tbody>' + rows + '</tbody></table></div></article>';
     }).join('') || '<p>No races recorded for this season at this track.</p>';
@@ -2367,7 +2400,7 @@
       return '<small class="result-indicators">' + label + ': ' + escapeHtml(value ?? '—') + '</small>';
     };
     const cards = rows.map((entry) => '<div class="result-row"><span class="result-position">' + position(entry.result.position) + '</span><div class="result-name">' + driverLink(entry.name, 'result-driver-link') + '<span class="result-indicators">' + indicators(entry) + '</span>' + timing(entry.result) + '</div><span class="result-qualifying">' + position(entry.result.qualifyingPosition) + '<small>Qualifying</small></span><span class="result-laps-led">' + (entry.result.lapsLed || '—') + '<span>Laps led</span></span><span class="result-points">' + (entry.dotdOnly ? '0' : (entry.result.points ?? '—')) + '<span>Points</span></span><span class="result-power-ranking">' + (entry.dotdOnly ? '—' : powerScore(powerByDriver.get(entry.name)?.overall)) + '<span>Power</span></span></div>').join('');
-    elements.roundResults.innerHTML = '<div class="round-results-header"><div><p class="round-label">' + escapeHtml(sourceSeason.name) + ' — Round ' + (state.roundIndex + 1) + ' · ' + escapeHtml(round.race.label || 'Race details unavailable') + '</p><h3>' + escapeHtml(round.race.name || 'TBC') + '</h3></div><p>' + classifiedRows.length + ' driver result' + (classifiedRows.length === 1 ? '' : 's') + '</p></div>' + sortControls + '<div class="results-list">' + (cards || '<p class="no-results">No classified result recorded.</p>') + '</div>' + renderTeamRoundResults(sourceSeason, round);
+    elements.roundResults.innerHTML = '<div class="round-results-header"><div><p class="round-label">' + escapeHtml(sourceSeason.name) + ' — Round ' + (state.roundIndex + 1) + ' · ' + escapeHtml(round.race.label || 'Race details unavailable') + '</p><h3>' + escapeHtml(round.race.name || 'TBC') + '</h3>' + renderRaceReplayLinks(sourceSeason, round.index) + '</div><p>' + classifiedRows.length + ' driver result' + (classifiedRows.length === 1 ? '' : 's') + '</p></div>' + sortControls + '<div class="results-list">' + (cards || '<p class="no-results">No classified result recorded.</p>') + '</div>' + renderTeamRoundResults(sourceSeason, round);
   }
   function enhExtraTable(scope, title, note, columns, rows, limit) {
     if (scope === 'allRaceMoves' || scope === 'winnerStartDistribution') return '';
