@@ -27,7 +27,7 @@
 
   <link rel="manifest" href="site.webmanifest?v=gto-logo-2026" />
   <link rel="stylesheet" href="styles.css?v=gto-preview-release-57" />
-  <link rel="stylesheet" href="preview.css?v=gto-race-replays-1">
+  <link rel="stylesheet" href="preview.css?v=gto-random-position-drills-1">
   <script id="gto-ios-home-screen-detection">
     (() => {
       // Safari's installed-app flag also handles launches that don't expose the CSS display mode.
@@ -68,6 +68,17 @@
         <div id="season-tabs" class="season-tabs" role="tablist" aria-label="Choose season"></div>
       </section>
 <nav id="preview-subnav" class="section-wrap preview-subnav" aria-label="Section views" hidden></nav>
+      <section id="random-race-picker" class="section-wrap random-race-picker" aria-labelledby="random-race-title" hidden>
+        <div>
+          <h2 id="random-race-title">Pick a random race</h2>
+          <p>Explore completed races from any season.</p>
+        </div>
+        <div class="random-race-actions">
+          <button type="button" id="random-race-results">Random Results</button>
+          <a id="random-race-replay" rel="noreferrer">Random Replay</a>
+        </div>
+        <p id="random-race-status" class="random-race-status" role="status"></p>
+      </section>
 <section id="top" class="section-wrap preview-home" aria-labelledby="hero-title">
 <div class="preview-hero"><div class="preview-hero-copy"><p class="eyebrow">Championship archive</p><h1 id="hero-title">Grand Touring<br>Online League</h1></div><div class="gto-logo-frame hero-logo"><img src="gto-league-logo.png" alt="GTO league logo" width="945" height="2048" fetchpriority="high"></div></div>
 <div id="ask-gto"></div>
@@ -351,7 +362,7 @@
   <script src="track-leaderboards.js?v=3"></script>
   <script src="records-update.js?v=2"></script>
   <script src="questions.js?v=6"></script>
-  <script src="app.js?v=gto-standings-points-2"></script>
+  <script src="app.js?v=gto-random-position-drills-1"></script>
   <script src="table-fit.js?v=gto-fantasy-admin-layout"></script>
   <script src="fantasy.js?v=gto-fantasy-stat-repair"></script>
   </body>

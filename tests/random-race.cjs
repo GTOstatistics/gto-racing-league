@@ -1,0 +1,44 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const app=fs.readFileSync(require.resolve('../app.js'),'utf8');
+global.window={};
+require('../data.js');
+const seasons=window.GTO_DATA.seasons;
+const enhAllRounds=()=>seasons.flatMap(season=>season.races.map((race,roundIndex)=>({season,race,roundIndex})));
+const rounds=enhAllRounds().filter(({season,roundIndex})=>season.drivers.some(d=>Number(d.results[roundIndex]?.position)>0));
+const getSeason=()=>seasons.at(-1);
+const getScheduleRounds=s=>s.races.map((race,index)=>({race,index}));
+const events={}, nodes={}, storage=new Map();
+const localStorage={getItem:key=>storage.get(key)??null,setItem:(key,val)=>storage.set(key,val)};
+const document={visibilityState:'visible',addEventListener:(event, cb)=>events[event]=cb,getElementById:id=>nodes[id]??=( {addEventListener:(event, cb)=>events[id]=cb} )};
+const calls=[];
+const page={GTO_LEAGUE:{openArchiveSection:(...args)=>calls.push(args)},addEventListener:(event, cb)=>events[event]=cb};
+const keys=app.slice(app.indexOf('  const raceReplayIds'),app.indexOf('  function renderInlineTrackRounds'));
+const snippet=app.slice(app.indexOf('  function randomRaceCandidate'),app.indexOf('  function previewShow'));
+const fn=Function('window','document','location','seasons','enhAllRounds','getSeason','getScheduleRounds','enhResultHasFinish','localStorage',keys+snippet+';return {setupRandomRacePicker,randomRaceCandidate,raceReplayIds};');
+const api=fn(page,document,{href:'https://example.com/?season=5&round=1#results'},seasons,enhAllRounds,getSeason,getScheduleRounds,e=>Number(e?.position)>0,localStorage);
+assert.equal(rounds.length,51);
+assert.equal(api.randomRaceCandidate([],null,()=>0),null);
+assert.equal(api.randomRaceCandidate([1],1,()=>0),1);
+assert.equal(api.randomRaceCandidate([1,2],1,()=>0),2);
+const orig=Math.random; Math.random=()=>0;
+try {
+  api.setupRandomRacePicker();
+  const replay=nodes['random-race-replay'];
+  assert.equal(replay.href,'https://www.youtube.com/watch?v=puUJBlhDYns');
+  // A fresh load reuses the same browser storage, and excludes the previous draw.
+  api.setupRandomRacePicker();
+  assert.equal(replay.href,'https://www.youtube.com/watch?v=1ACI7wrWuf0');
+  events.pageshow({persisted:true});
+  assert.equal(replay.href,'https://www.youtube.com/watch?v=puUJBlhDYns');
+  events.visibilitychange();
+  assert.equal(replay.href,'https://www.youtube.com/watch?v=puUJBlhDYns');
+  events['random-race-results']();
+  assert.deepEqual(calls.at(-1),['results',{season:'1',roundIndex:0}]);
+  events['random-race-results']();
+  assert.deepEqual(calls.at(-1),['results',{season:'1',roundIndex:1}]);
+} finally {Math.random=orig}
+const html=fs.readFileSync(require.resolve('../index.html'),'utf8');
+assert.match(html,/<a id="random-race-replay" rel="noreferrer">Random Replay<\/a>/);
+assert.ok(!snippet.includes('window.open'), 'replay must be a normal link, not a popup');
+console.log('Direct YouTube anchor, reload, page restore, and random results verified.');
