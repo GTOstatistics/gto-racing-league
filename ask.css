@@ -4,3 +4,6 @@ form{margin:.8em 0}.box{flex:1;min-width:0;background:var(--surface-soft);border
 @media(pointer:coarse) and (min-width:1000px){:host{font-size:30px}section{padding:1em}.samples button{font-size:.86em}.samples{flex-wrap:nowrap;overflow:auto}.samples button{white-space:nowrap}}
 @media(max-width:660px){section{padding:.8em}svg{display:none}.go{padding-inline:.65em}.box{padding:0 .35em}.line{font-size:.86em;grid-template-columns:2.8em 1fr 15% 26%}.titles{font-size:.66em}.adjust label{width:100%}.adjust select{flex:1}.samples{flex-wrap:nowrap;overflow:auto}.samples button{white-space:nowrap}}
 .samples button{flex:none;white-space:normal;max-width:100%}@media(pointer:coarse){.samples{display:grid;grid-template-columns:1fr 1fr}.samples button{height:100%;overflow-wrap:anywhere}}
+
+/* Keep pair names, race count and head-to-head in aligned columns. */
+.pair-line,.pair-line.titles{grid-template-columns:3em minmax(0,1fr) 16% 26%}.pair-line strong{overflow-wrap:anywhere}.pair-h2h{display:flex;flex-direction:column;align-items:flex-end;line-height:1.2}.pair-h2h small{text-transform:none;letter-spacing:0;margin-top:.2em}.pair-line summary{min-width:0}@media(max-width:660px){.pair-line,.pair-line.titles{grid-template-columns:2.1em minmax(0,1fr) 13% 29%;gap:.3em;padding-inline:.35em}.pair-line.titles{letter-spacing:0}.pair-h2h small{font-size:.72em}}

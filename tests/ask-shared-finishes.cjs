@@ -49,3 +49,55 @@ assert.deepEqual(ask(sample,'Jack and Colin finishing first and second').matches
 assert.deepEqual(ask(sample,'Colin and Jack finishing second and first at Spa').matches.map(r=>r[0].order),[0,1]);
 assert.equal(ask(sample,'Jack and Colin finishing first and fourth').matches.length,0);
 console.log('Shared finish queries verified for both driver orders, exact race matches, season filters and zero results; Jack/Colin: '+expected.length+' matching archive race.');
+
+// Independently aggregate all adjacent slots using each archived finishing order.
+const allAdjacent=new Map();
+for (const order of new Set(records.map(r=>r.order))) {
+  const classified=records.filter(r=>r.order===order).sort((a,b)=>a.f-b.f);
+  for(let i=1;i<classified.length;i++){
+    const a=classified[i-1],b=classified[i];
+    if(b.f-a.f!==1)continue;
+    const names=[a.driver,b.driver].sort((x,y)=>x.localeCompare(y)),id=names.join('|');
+    if(!allAdjacent.has(id))allAdjacent.set(id,{names,total:0,ahead:[0,0],orders:[]});
+    const p=allAdjacent.get(id);
+    p.total++;p.ahead[names.indexOf(a.driver)]++;p.orders.push(order);
+  }
+}
+const target=allAdjacent.get('Colin Mckevitt|Jack Mckevitt');
+for(const query of [
+  'colin and jack finishing beside each other','jack and colin finished next to each other',
+  'Colin and Jack finishing side by side','Colin and Jack finished one position apart',
+  'how many times did Colin and Jack finish alongside each other'
+]){
+  const {pairs}=ask(records,query);
+  assert.equal(pairs.length,1,query);
+  assert.deepEqual(pairs[0].names,target.names,query);
+  assert.equal(pairs[0].total,target.total,query);
+  assert.deepEqual(pairs[0].ahead,target.ahead,query);
+  assert.deepEqual(pairs[0].matches.map(rows=>rows[0].order),target.orders,query);
+}
+for(const query of ['most time two drivers finished beside each other','most times two drivers finished next to each other','most driver pairs finishing adjacent to each other']){
+  const {pairs}=ask(records,query);
+  assert.equal(pairs.length,allAdjacent.size,query);
+  for(const [i,p] of pairs.entries()){
+    const expected=allAdjacent.get(p.names.join('|'));
+    assert.equal(p.total,expected.total,query);
+    assert.deepEqual(p.ahead,expected.ahead,query);
+    assert.deepEqual(p.matches.map(rows=>rows[0].order),expected.orders,query);
+    assert.equal(p.ahead[0]+p.ahead[1],p.total);
+    if(i)assert(pairs[i-1].total>=p.total);
+  }
+}
+const pairSpecific=ask(records,'Jack and Colin finishing first and second').pairs[0];
+assert.deepEqual(pairSpecific.ahead,[0,1]);
+const onlyColin=ask(records,'who finished beside Colin most often').pairs;
+assert(onlyColin.length>1&&onlyColin.every(p=>p.names.includes('Colin Mckevitt')));
+const bySeason=ask(records,'Jack and Colin finishing beside each other season 5').pairs[0];
+assert.equal(bySeason.total,1);
+assert.deepEqual(bySeason.ahead,[0,1]);
+assert.equal(ask(sample,'Jack and Colin finishing beside each other').pairs[0].total,2);
+assert.equal(ask(sample,'Jack and Colin finishing beside each other').pairs[0].leader,null);
+assert.deepEqual(ask(sample,'Jack and Colin finishing first and fourth').pairs[0].ahead,[0,0]);
+assert(ask(records,'most times two drivers finished first and second').pairs.length>1);
+const ranked=ask(records,'most time two drivers finished beside each other').pairs;
+console.log('Colin/Jack:',target,'Top 5:',ranked.slice(0,5).map(p=>({names:p.names,total:p.total,ahead:p.ahead,leader:p.leader})));

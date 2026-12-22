@@ -233,6 +233,40 @@ function flagged(raw){
  const decoded=plain.replace(/!(?=\s|$)/g,' ').replace(/[01345679@$!|іаеосѕ]/g,c=>substitutions[c])
  return [plain,decoded].some(value=>blockedPattern.test(value)||hostility.test(clean(value)))
 }
+// Rank unordered pairs, counting each qualifying race once. The leader
+// is determined only from the races that satisfy the requested condition.
+function rankFinishPairs(entries,named,slots,adjacent){
+ const races=new Map(),pairs=new Map()
+ const ordered=names=>names.slice().sort((a,b)=>a.localeCompare(b))
+ const make=names=>({names:ordered(names),matches:[],ahead:[0,0],total:0})
+ const id=names=>JSON.stringify(ordered(names))
+ if(named.length===2)pairs.set(id(named),make(named))
+ for(const row of entries){
+   if(!Number.isInteger(row.f)||row.f<1)continue
+   if(!races.has(row.order))races.set(row.order,new Map())
+   races.get(row.order).set(row.driver,row)
+ }
+ for(const race of races.values()){
+   const rows=[...race.values()]
+   for(let i=0;i<rows.length;i++)for(let j=i+1;j<rows.length;j++){
+     const a=rows[i],b=rows[j]
+     if(a.f===b.f||!named.every(n=>a.driver===n||b.driver===n))continue
+     if(adjacent?Math.abs(a.f-b.f)!==1:!slots.includes(a.f)||!slots.includes(b.f))continue
+     const names=[a.driver,b.driver],key=id(names)
+     if(!pairs.has(key))pairs.set(key,make(names))
+     const pair=pairs.get(key),finish=[a,b].sort((x,y)=>x.f-y.f)
+     pair.matches.push(finish)
+     pair.ahead[pair.names.indexOf(finish[0].driver)]++
+     pair.total++
+   }
+ }
+ const list=[...pairs.values()].sort((a,b)=>b.total-a.total||a.names.join(' & ').localeCompare(b.names.join(' & ')))
+ list.forEach((r,i)=>{
+   r.rank=i&&r.total===list[i-1].total?list[i-1].rank:i+1
+   r.leader=r.ahead[0]===r.ahead[1]?null:r.names[r.ahead[0]>r.ahead[1]?0:1]
+ })
+ return list
+}
 function ask(data,raw,override={}){
  if(flagged(raw))return {message:'Did Blam put you up to this?'}
  const notes=[],filters=[]
@@ -272,7 +306,9 @@ function ask(data,raw,override={}){
  if(hit.length)add(hit.join(' / '),d=>hit.includes(d[key]))
  return hit
  }
+ const driverFilterIndex=filters.length
  const named=matches('driver',true),club=matches('team',true)
+ const driverFilter=named.length?filters[driverFilterIndex]:null
  for(const k of ['track','category','car']){
  const omit=excluded[k]
  if(omit.size)add('Excluding '+[...omit].join(' / '),d=>!omit.has(d[k]),true)
@@ -286,6 +322,16 @@ function ask(data,raw,override={}){
  const sharedPositions=text.match(/\bfinish (?:in |at |the |positions? |places? |spots? )*p?(\d+)\s*(?:place |position )?(?:(?:and |or |plus |\+ )?p?\d+(?: (?:place|position))?\b)(?: (?:and |or |plus |\+ )?p?\d+(?: (?:place|position))?\b)*/)
    ||text.match(/\bp?\d+(?: (?:place|position))? (?:and |or |plus |\+ )?p?\d+(?: (?:place|position))? (?:finish|finishes)\b/)
  const sharedSlots=sharedPositions?[...sharedPositions[0].matchAll(/\b(?:p)?(\d+)\b/g)].map(m=>+m[1]):[]
+ const rawText=clean(raw)
+ const adjacent=/\b(?:finish(?:es|ed|ing)?|end(?:ed|ing)? up|placed|came home)\b/.test(rawText)&&/\b(?:beside|next to|alongside|side by side|adjacent|(?:one|1) (?:position|place|spot) apart|consecutive (?:finish(?:ing)? )?positions)\b/.test(rawText)
+ const explicitPair=/\b(?:two|2) drivers\b|\b(?:driver pair|pairs|duos|pairings|together|each other|one another)\b/.test(rawText)
+ const exactPair=sharedSlots.length===2&&new Set(sharedSlots).size===2&&sharedSlots.every(n=>n>=1&&n<=20)&&(named.length===2||explicitPair)
+ if(named.length<=2&&(adjacent||exactPair)){
+   const scope=filters.filter(f=>f!==driverFilter)
+   const pairs=rankFinishPairs(data.filter(x=>scope.every(f=>f.fn(x))),named,sharedSlots,adjacent)
+   const title=adjacent?'Adjacent finishes':'Shared finishes · '+sharedSlots.slice().sort((a,b)=>a-b).map(n=>'P'+n).join(' & ')
+   return {shared:true,pairs,title,names:named,matches:named.length===2?pairs[0].matches:[],adjacent,filters:scope.map(f=>f.title),notes}
+ }
  if(named.length>=2&&sharedSlots.length===named.length&&new Set(sharedSlots).size===sharedSlots.length&&sharedSlots.every(n=>n>=1&&n<=20)&&! /\b(?:top|outside|at least|at most|or worse|or better)\b/.test(sharedPositions[0])){
    const races=new Map()
    for(const d of data.filter(x=>filters.every(f=>f.fn(x)))){
@@ -433,7 +479,7 @@ window.mountGtoQuestions=load=>{
  const ui=host.attachShadow({mode:'open'})
  const examples=['Most laps led starting in P6','Wins in one-offs','Most laps led starting top 3 in gr4s','Best average finish at Daytona']
  const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
- ui.innerHTML=`<link rel="stylesheet" href="ask.css?v=2"><section><header><h2>Ask GTO</h2><small>Race archive</small></header>
+ ui.innerHTML=`<link rel="stylesheet" href="ask.css?v=3"><section><header><h2>Ask GTO</h2><small>Race archive</small></header>
  <form><div class="box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="M15 15L22 22"/></svg><input type="search" autocomplete="off" aria-label="Ask about GTO results" placeholder="Most laps led starting in P6" maxlength="1000" enterkeyhint="search"></div><button class="go">Rank it →</button></form>
  <div class="samples">${examples.map(x=>'<button>'+x+'</button>').join('')}</div><div id="out" aria-live="polite"></div></section>`
  const el=x=>ui.querySelector(x),out=el('#out'),input=el('input')
@@ -449,6 +495,24 @@ window.mountGtoQuestions=load=>{
    message.className='note'
    message.textContent=answer.message
    out.replaceChildren(message)
+   return
+ }
+ if(answer.pairs){
+   const {title,pairs,adjacent,filters,notes}=answer
+   const shown=expanded?pairs:pairs.slice(0,6)
+   const firstName=n=>n.split(' ')[0]
+   const h2h=p=>p.total?(p.leader?firstName(p.leader)+' leads':'Tied'):'No matches'
+   out.innerHTML=`<div class="result"><header><h3>${esc(title)} ↓</h3><button id="clear">Clear ×</button></header>
+   <p class="scope">${filters.length?filters.map(esc).join(' &nbsp;·&nbsp; '):'All seasons'}</p>
+   ${notes.map(n=>'<p class="note">'+esc(n)+'</p>').join('')}
+   <p class="summary">${adjacent?'Finishing positions exactly one place apart in the same race.':'Both requested positions in the same race, in either order.'} Head-to-head is only for these matching races; scores follow the driver order shown.</p>
+   <div class="line pair-line titles"><span>Rank</span><span>Drivers</span><span>Total</span><span>Head-to-head</span></div>
+   ${shown.map(p=>`<details${pairs.length===1&&p.total?' open':''}><summary class="line pair-line"><b>${p.rank}</b><strong>${esc(p.names[0])}<br>${esc(p.names[1])}</strong><b>${p.total}</b><span class="pair-h2h"><b>${p.ahead.join(' – ')}</b><small>${esc(h2h(p))}</small></span></summary>
+   <div class="breakdown">${p.matches.length?p.matches.map(rows=>`<a href="?season=${rows[0].year}&round=${rows[0].round}#results"><strong>${esc(rows[0].race)} ↗</strong><span>${rows.map(d=>esc('P'+d.f+' '+d.driver)).join(' · ')}</span></a>`).join(''):'<p class="note">No races match those positions together.</p>'}</div></details>`).join('')}
+   ${!pairs.length?'<p class="note">No matching driver pairs.</p>':''}
+   ${pairs.length>6?'<button id="more">'+(expanded?'Show top 6':'Show all '+pairs.length)+' ↕</button>':''}</div>`
+   el('#clear').onclick=()=>{out.replaceChildren();input.value='';input.focus()}
+   if(el('#more'))el('#more').onclick=()=>{expanded=!expanded;render()}
    return
  }
  if(answer.shared){
