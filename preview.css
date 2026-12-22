@@ -328,3 +328,47 @@ a:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid #ffc
 :is(.position-matrix,.position-leaderboard) .standings-bonus-breakdown-row td > :is(div,p,ul) {
   position:sticky; left:.75rem; max-width:min(42rem,calc(100vw - 4rem)); white-space:normal;
 }
+
+/* Full-field driver head-to-head: sticky axis labels, readable in both themes. */
+.driver-h2h-controls{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:.7rem}
+.driver-h2h-controls .segmented-controls button{min-height:48px;font-size:1.3rem}
+.driver-h2h-legend{display:flex;flex-wrap:wrap;gap:.65rem;margin:.8rem 0;font-size:1.1rem;color:var(--muted)}
+.driver-h2h-legend span{padding:.35rem .6rem;border:1px solid var(--line);border-radius:4px}
+.driver-h2h-scroll{overflow:auto;max-width:100%;min-width:0;max-height:75vh;border:1px solid var(--line);border-radius:8px;background:var(--card);scrollbar-color:var(--muted) var(--surface-soft)}
+.driver-h2h-grid{border-collapse:separate;border-spacing:0;table-layout:fixed;min-width:100%;width:max-content;font-variant-numeric:tabular-nums;--driver-h2h-font:1.65rem;font-size:var(--driver-h2h-font);line-height:1.2}
+.driver-h2h-grid th,.driver-h2h-grid td{min-width:110px;width:110px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);text-align:center;padding:0}
+.driver-h2h-grid thead th{position:sticky;top:0;z-index:3;background:var(--surface-strong);color:var(--ink);padding:.55rem .25rem;white-space:nowrap}
+.driver-h2h-grid small{display:block;color:var(--muted);font-size:.78em;line-height:1.4}
+.driver-h2h-grid .driver-h2h-name{position:sticky;left:0;z-index:2;min-width:245px;width:245px;max-width:245px;text-align:left;background:var(--card);padding:.55rem .65rem;white-space:normal}
+.driver-h2h-grid thead .driver-h2h-name{z-index:4;background:var(--surface-strong)}
+.driver-h2h-grid .driver-h2h-name button{font-size:inherit;text-align:left;white-space:normal;max-width:100%;overflow-wrap:anywhere;line-height:1.15}
+.driver-h2h-grid td button{border:0;background:transparent;color:inherit;width:100%;min-height:66px;cursor:pointer;font:inherit;font-weight:800;padding:.35rem .15rem}
+.driver-h2h-grid td button:hover,.driver-h2h-grid td button[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:-2px}
+.h2h-ahead{color:var(--positive);background:color-mix(in srgb,var(--positive) 12%,var(--card))}
+.h2h-behind{color:var(--negative);background:color-mix(in srgb,var(--negative) 12%,var(--card))}
+.h2h-even{color:var(--ink);background:var(--surface-soft)}
+.h2h-empty,.h2h-self{color:var(--muted);background:var(--surface-strong)}
+#driver-h2h-detail{margin-top:1rem}.driver-h2h-record{color:var(--ink);margin:.8rem 0}
+#driver-h2h-content>.section-note,#driver-h2h-detail>.section-note,.driver-h2h-record{font-size:1.15rem}
+#driver-h2h-detail .profile-table :is(th,td){font-size:1.05rem}
+@media(pointer:coarse) and (min-width:1000px){
+ .driver-h2h-grid{--driver-h2h-font:3rem}
+ .driver-h2h-grid th,.driver-h2h-grid td{min-width:190px;width:190px}
+ .driver-h2h-grid .driver-h2h-name{min-width:345px;width:345px;max-width:345px}
+ .driver-h2h-grid td button{min-height:112px;padding:.45rem .2rem}
+ .driver-h2h-grid small{font-size:.76em}
+ .driver-h2h-controls .segmented-controls button{font-size:2.15rem;min-height:76px}
+ .driver-h2h-controls .profile-season-filter,.driver-h2h-controls .profile-season-filter select{font-size:2rem}
+ .driver-h2h-legend,#driver-h2h-content>.section-note,#driver-h2h-detail>.section-note,.driver-h2h-record{font-size:1.8rem}
+ #driver-h2h-detail .profile-table :is(th,td){font-size:1.75rem}
+}
+@media(max-width:700px){
+ .driver-h2h-grid{--driver-h2h-font:1.35rem}
+ .driver-h2h-grid th,.driver-h2h-grid td{min-width:94px;width:94px}
+ .driver-h2h-grid .driver-h2h-name{min-width:155px;width:155px;max-width:155px}
+ .driver-h2h-grid td button{min-height:54px}
+}
+
+/* Explicitly override generic archive table cell typography. */
+#driver-head-to-head .driver-h2h-grid :is(th,td),#driver-head-to-head .driver-h2h-grid :is(th,td)>button{font-size:var(--driver-h2h-font);line-height:1.2}
+#driver-head-to-head .driver-h2h-grid small{font-size:.78em;line-height:1.25}

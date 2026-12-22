@@ -3505,6 +3505,96 @@
     }).observe(fantasyContent, { childList: true, subtree: true, characterData: true });
     relabelFantasyText(fantasyContent);
   }
+  function buildDriverH2H(seasons,getRounds,scope='all',kind='race',label=name=>name){
+    const field=kind==='qualifying'?'qualifyingPosition':'position';
+    const selected=seasons.filter(s=>scope==='all'||String(s.id)===String(scope));
+    const drivers=new Map(),pairs=new Map();
+    const valid=v=>Number.isInteger(Number(v))&&Number(v)>0;
+    const ensure=name=>{if(!drivers.has(name))drivers.set(name,{name,label:label(name),starts:0});return drivers.get(name)};
+    const key=(a,b)=>JSON.stringify([a,b].sort());
+    for(const season of selected)for(const {race,index} of getRounds(season)){
+      const rows=season.drivers.flatMap(d=>{
+        const r=d.results[index];
+        if(!r)return [];
+        if(valid(r.position))ensure(d.name).starts++;
+        if(!valid(r[field]))return [];
+        ensure(d.name);
+        return [{name:d.name,position:Number(r[field])}];
+      });
+      for(let i=0;i<rows.length;i++)for(let j=i+1;j<rows.length;j++){
+        const a=rows[i],b=rows[j],id=key(a.name,b.name);
+        if(!pairs.has(id)){const names=[a.name,b.name].sort();pairs.set(id,{names,wins:[0,0],ties:0,rounds:[]})}
+        const p=pairs.get(id),positions=p.names[0]===a.name?[a.position,b.position]:[b.position,a.position];
+        if(positions[0]===positions[1])p.ties++;
+        else p.wins[positions[0]<positions[1]?0:1]++;
+        p.rounds.push({seasonId:String(season.id),season:season.name,round:index+1,race:race.name,positions});
+      }
+    }
+    const names=[...drivers.values()].sort((a,b)=>b.starts-a.starts||a.label.localeCompare(b.label));
+    function match(a,b){
+      const p=pairs.get(key(a,b));
+      if(!p)return null;
+      const flipped=p.names[0]!==a;
+      return {wins:p.wins[flipped?1:0],losses:p.wins[flipped?0:1],ties:p.ties,meetings:p.rounds.length,
+        rounds:p.rounds.map(r=>({...r,positions:flipped?r.positions.slice().reverse():r.positions.slice()}))};
+    }
+    return {drivers:names,match};
+  }
+  // Full-field driver matrix. Both axes use the identical start-ranked order.
+  let driverH2HScope='all',driverH2HKind='race',driverH2HSelected=null,driverH2HModel=null;
+  const driverH2HHost=document.getElementById('driver-h2h-content');
+  const driverH2HCache=new Map();
+  function driverH2HDetail(){
+    const host=document.getElementById('driver-h2h-detail');
+    if(!host)return;
+    if(!driverH2HSelected){host.innerHTML='<p class="section-note">Select a matchup in the grid to see every shared result.</p>';return;}
+    const [a,b]=driverH2HSelected;
+    const m=driverH2HModel.match(a,b);
+    if(!m){host.innerHTML='';return;}
+    const left=driverLabel(a),right=driverLabel(b);
+    host.innerHTML=`<section class="profile-panel"><div class="panel-title"><div><p class="eyebrow">${driverH2HKind==='race'?'Race finishes':'Qualifying'}</p><h3>${left} vs ${right}</h3></div><button type="button" class="button" data-driver-h2h-close>Close</button></div>
+      <p class="driver-h2h-record">${left} <strong>${m.wins}–${m.losses}</strong> ${right}${m.ties?' · '+m.ties+' tied':''} · ${m.meetings} shared results</p>
+      <div class="mini-table-shell"><table class="profile-table"><thead><tr><th>Season / Round</th><th>Race</th><th>${left}</th><th>${right}</th><th>Ahead</th></tr></thead><tbody>
+      ${m.rounds.slice().reverse().map(r=>`<tr><td>${escapeHtml(r.season)} · R${r.round}</td><td><a class="profile-jump-link" href="?season=${encodeURIComponent(r.seasonId)}&amp;round=${r.round}#results">${escapeHtml(r.race)}</a></td><td>P${r.positions[0]}</td><td>P${r.positions[1]}</td><td>${r.positions[0]===r.positions[1]?'Tied':r.positions[0]<r.positions[1]?left:right}</td></tr>`).join('')}
+      </tbody></table></div></section>`;
+  }
+  function renderDriverH2H(){
+    if(!driverH2HHost)return;
+    const cacheKey=driverH2HScope+'|'+driverH2HKind;
+    if(!driverH2HCache.has(cacheKey))driverH2HCache.set(cacheKey,buildDriverH2H(seasons,getArchiveRounds,driverH2HScope,driverH2HKind,displayDriverName));
+    driverH2HModel=driverH2HCache.get(cacheKey);
+    const {drivers,match}=driverH2HModel;
+    driverH2HHost.innerHTML=`<div class="driver-h2h-controls"><div class="segmented-controls" aria-label="Head-to-head metric">
+      <button type="button" data-driver-h2h-kind="race" aria-pressed="${driverH2HKind==='race'}">Race finishes</button>
+      <button type="button" data-driver-h2h-kind="qualifying" aria-pressed="${driverH2HKind==='qualifying'}">Qualifying</button></div>
+      <label class="profile-season-filter">Season <select data-driver-h2h-scope><option value="all"${driverH2HScope==='all'?' selected':''}>All Seasons</option>${seasons.map(s=>`<option value="${escapeHtml(s.id)}"${driverH2HScope===String(s.id)?' selected':''}>${escapeHtml(s.name)}</option>`).join('')}</select></label></div>
+      <p class="section-note">Read each row against the driver's column. Records show wins–losses (ties if any), using only shared ${driverH2HKind==='race'?'classified race finishes':'qualifying sessions'}. Both axes are ordered by race starts. Tap a matchup for its results.</p>
+      <div class="driver-h2h-legend"><span class="h2h-ahead">Winning record</span><span class="h2h-behind">Losing record</span><span class="h2h-even">Tied record</span><span>— No meetings</span></div>
+      <div class="driver-h2h-scroll" role="region" aria-label="Driver head-to-head grid" tabindex="0"><table class="driver-h2h-grid" aria-label="Head to head by race starts"><thead><tr><th scope="col" class="driver-h2h-name">Driver / Starts</th>${drivers.map(d=>`<th scope="col" title="${escapeHtml(d.label)} · ${d.starts} starts"><span>${escapeHtml(d.label.split(' ')[0])}</span><small>${d.starts}</small></th>`).join('')}</tr></thead><tbody>
+      ${drivers.map(a=>`<tr><th scope="row" class="driver-h2h-name">${driverLink(a.name,'record-driver-link')}<small>${a.starts} starts</small></th>${drivers.map(b=>{
+        if(a.name===b.name)return '<td class="h2h-self" aria-label="Same driver">—</td>';
+        const m=match(a.name,b.name);
+        if(!m)return '<td class="h2h-empty" aria-label="No shared results">—</td>';
+        const record=recordString(m.wins,m.losses,m.ties),style=m.wins>m.losses?'h2h-ahead':m.wins<m.losses?'h2h-behind':'h2h-even';
+        return `<td class="${style}"><button type="button" data-driver-h2h-a="${escapeHtml(a.name)}" data-driver-h2h-b="${escapeHtml(b.name)}" aria-label="${escapeHtml(a.label+' versus '+b.label+': '+record+', '+m.meetings+' shared results')}" aria-pressed="${driverH2HSelected?.[0]===a.name&&driverH2HSelected?.[1]===b.name}">${record}</button></td>`;
+      }).join('')}</tr>`).join('')}</tbody></table></div>
+      <div id="driver-h2h-detail" aria-live="polite"></div>`;
+    driverH2HDetail();
+  }
+  if(driverH2HHost){
+    driverH2HHost.addEventListener('click',event=>{
+      const mode=event.target.closest('[data-driver-h2h-kind]');
+      if(mode){driverH2HKind=mode.dataset.driverH2hKind;driverH2HSelected=null;renderDriverH2H();return;}
+      const cell=event.target.closest('[data-driver-h2h-a]');
+      if(cell){
+        driverH2HSelected=[cell.dataset.driverH2hA,cell.dataset.driverH2hB];
+        driverH2HHost.querySelectorAll('[data-driver-h2h-a]').forEach(button=>button.setAttribute('aria-pressed',String(button===cell)));
+        driverH2HDetail();document.getElementById('driver-h2h-detail')?.scrollIntoView({block:'nearest',behavior:'smooth'});return;
+      }
+      if(event.target.closest('[data-driver-h2h-close]')){driverH2HSelected=null;driverH2HHost.querySelectorAll('[data-driver-h2h-a]').forEach(button=>button.setAttribute('aria-pressed','false'));driverH2HDetail();}
+    });
+    driverH2HHost.addEventListener('change',event=>{if(event.target.matches('[data-driver-h2h-scope]')){driverH2HScope=event.target.value;driverH2HSelected=null;renderDriverH2H();}});
+  }
   // Route the archive panels without changing Fantasy account state.
   const previewGroups={
     top:[['top','Home']],
@@ -3512,7 +3602,7 @@
     results:[['results','Results'],['schedule','Schedule'],['all-races','All Races']],
     'track-history':[['track-history','Track History']],
     'car-stats':[['car-stats','Car Stats']],
-    'driver-profile':[['driver-profile','Profiles'],['comparison','Compare']],
+    'driver-profile':[['driver-profile','Profiles'],['comparison','Compare'],['driver-head-to-head','Head to Head']],
     teams:[['teams','Teams']],
     'power-rankings':[['power-rankings','Power Rankings'],['predictions','Predictions']],
     records:[['records','Records']],
@@ -3641,12 +3731,13 @@
     for(const [key] of previewPanels)document.getElementById(key).hidden=key!==id;
     for(const el of document.querySelectorAll('#main-content>.snapshot,#main-content>.did-you-know-wrap'))el.hidden=true;
     document.querySelector('#main-content>.scoring').hidden=id!=='standings';
-    document.querySelector('#main-content>.season-picker').hidden=group==='fantasy-league'||group==='track-history'||group==='car-stats'||id==='all-races';
+    document.querySelector('#main-content>.season-picker').hidden=group==='fantasy-league'||group==='track-history'||group==='car-stats'||id==='all-races'||id==='driver-head-to-head';
     for(const el of previewNav.querySelectorAll('a')){
       if(el.hash==='#'+group)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');
     }
     const views=previewGroups[group].filter(([key,,hidden])=>!hidden||key===id);
     previewSubnav.hidden=views.length<2;
+    if(id==='driver-head-to-head'&&!driverH2HModel)renderDriverH2H();
     previewSubnav.innerHTML=views.map(([key,label])=>'<a href="#'+key+'"'+(key===id?' aria-current="page"':'')+'>'+label+'</a>').join('');
   }
   function previewSave(id, replace=false){
