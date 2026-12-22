@@ -281,6 +281,21 @@ function ask(data,raw,override={}){
  const title=[...hits].map(v=>v==='Porshe'?'Porsche':v).join(' / ')
  add(title,d=>hits.has(d[k]),true)
  }
+ // Joint exact finishing positions are a race-level condition, not two
+ // independent driver totals. Either driver may occupy either position.
+ const sharedPositions=text.match(/\bfinish (?:in |at |the |positions? |places? |spots? )*p?(\d+)\s*(?:place |position )?(?:(?:and |or |plus |\+ )?p?\d+(?: (?:place|position))?\b)(?: (?:and |or |plus |\+ )?p?\d+(?: (?:place|position))?\b)*/)
+   ||text.match(/\bp?\d+(?: (?:place|position))? (?:and |or |plus |\+ )?p?\d+(?: (?:place|position))? (?:finish|finishes)\b/)
+ const sharedSlots=sharedPositions?[...sharedPositions[0].matchAll(/\b(?:p)?(\d+)\b/g)].map(m=>+m[1]):[]
+ if(named.length>=2&&sharedSlots.length===named.length&&new Set(sharedSlots).size===sharedSlots.length&&sharedSlots.every(n=>n>=1&&n<=20)&&! /\b(?:top|outside|at least|at most|or worse|or better)\b/.test(sharedPositions[0])){
+   const races=new Map()
+   for(const d of data.filter(x=>filters.every(f=>f.fn(x)))){
+     if(!races.has(d.order))races.set(d.order,[])
+     races.get(d.order).push(d)
+   }
+   const matches=[...races.values()].filter(rows=>rows.length===named.length&&named.every(n=>rows.some(d=>d.driver===n))&&sharedSlots.every(n=>rows.some(d=>d.f===n)))
+      .map(rows=>rows.slice().sort((a,b)=>a.f-b.f))
+   return {shared:true,title:'Shared finishes · '+sharedSlots.slice().sort((a,b)=>a-b).map(n=>'P'+n).join(' & '),names:named,matches,filters:filters.filter(f=>f.title!==named.join(' / ')).map(f=>f.title),notes}
+ }
  text=text.replace(/\boutside (?:of )?(?:the )?top /g,'outside top ').replace(/\b(?:inside|within) (?:the )?top /g,'top ').replace(/\b(?:start|from) (?:the )?back\b/g,'from last').replace(/\b(?:from|start) (?:the )?(?:number|slot) /g,'start ')
  const posPatterns=[
  ['q',/\b(?:start|from|out of|off|began|beginning|begins?|leaving|in the start)\s+(?:(?:in|from|on|the|at|a|back|position|spot|place|of|p|outside|top|behind|row|number|worse than|better than|further than) +){0,6}p?(\d+)(\+)?\b/],
@@ -434,6 +449,18 @@ window.mountGtoQuestions=load=>{
    message.className='note'
    message.textContent=answer.message
    out.replaceChildren(message)
+   return
+ }
+ if(answer.shared){
+   const {title,names,matches,filters,notes}=answer
+   out.innerHTML=`<div class="result"><header><h3>${esc(title)}</h3><button id="clear">Clear ×</button></header>
+   <p class="scope">${filters.length?filters.map(esc).join(' &nbsp;·&nbsp; '):'All seasons'}</p>
+   ${notes.map(n=>'<p class="note">'+esc(n)+'</p>').join('')}
+   <p class="summary">Only races where all selected drivers occupied the requested positions, in either order.</p>
+   <div class="line titles"><span>Rank</span><span>Drivers</span><span></span><span>Matching races</span></div>
+   <details${matches.length?' open':''}><summary class="line"><b>1</b><strong>${esc(names.join(' & '))}</strong><span></span><b>${matches.length}</b></summary>
+   <div class="breakdown">${matches.length?matches.map(rows=>`<a href="?season=${rows[0].year}&round=${rows[0].round}#results"><strong>${esc(rows[0].race)} ↗</strong><span>${rows.map(d=>esc('P'+d.f+' '+d.driver)).join(' · ')}</span></a>`).join(''):'<p class="note">No races match those positions together.</p>'}</div></details></div>`
+   el('#clear').onclick=()=>{out.replaceChildren();input.value='';input.focus()}
    return
  }
  const {list,group,key,notes,title,pct,filters,asc,fallback}=answer
