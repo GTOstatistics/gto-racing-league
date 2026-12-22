@@ -7,3 +7,21 @@ form{margin:.8em 0}.box{flex:1;min-width:0;background:var(--surface-soft);border
 
 /* Keep pair names, race count and head-to-head in aligned columns. */
 .pair-line,.pair-line.titles{grid-template-columns:3em minmax(0,1fr) 16% 26%}.pair-line strong{overflow-wrap:anywhere}.pair-h2h{display:flex;flex-direction:column;align-items:flex-end;line-height:1.2}.pair-h2h small{text-transform:none;letter-spacing:0;margin-top:.2em}.pair-line summary{min-width:0}@media(max-width:660px){.pair-line,.pair-line.titles{grid-template-columns:2.1em minmax(0,1fr) 13% 29%;gap:.3em;padding-inline:.35em}.pair-line.titles{letter-spacing:0}.pair-h2h small{font-size:.72em}}
+
+/* Adjacent finishes: compact, accessible multi-select with no side scrolling. */
+.pair-h2h b:first-child:before{content:none}
+.pair-position-filter{margin:.8em 0;border:1px solid var(--line);border-radius:6px;background:var(--surface-soft);overflow:hidden}
+.pair-position-filter>summary{display:flex;justify-content:space-between;align-items:center;gap:.65em;padding:.8em .75em;border:0}
+.pair-position-filter>summary strong{font-size:.95em;line-height:1.2}
+.position-selection{font-size:.82em;color:var(--muted);text-align:right;overflow-wrap:anywhere}
+.position-filter-body{padding:.7em .75em .8em;border-top:1px solid var(--line)}
+.position-chips{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.35em}
+.position-chips button,.position-mode button{padding:.48em .2em;min-height:2.35em;font-weight:700}
+.position-chips button[aria-pressed=true],.position-mode button[aria-pressed=true]{background:var(--accent-solid);color:white;border-color:var(--accent-solid)}
+.position-mode{display:grid;grid-template-columns:1fr 1fr;gap:.35em;margin-top:.65em}
+.position-help{font-size:.87em;margin-top:.65em}
+#reset-pair-positions{font-size:.85em;margin-top:.2em}
+@media(max-width:660px){.pair-position-filter>summary{flex-wrap:wrap}.position-chips button{padding-inline:.1em}.position-selection{text-align:left}}
+
+/* Keep the fifth quick question centered across both columns. */
+.samples button:last-child:nth-child(odd){grid-column:1/-1}

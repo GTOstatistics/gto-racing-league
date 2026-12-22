@@ -235,7 +235,8 @@ function flagged(raw){
 }
 // Rank unordered pairs, counting each qualifying race once. The leader
 // is determined only from the races that satisfy the requested condition.
-function rankFinishPairs(entries,named,slots,adjacent){
+function rankFinishPairs(entries,named,slots,adjacent,positions=[],positionMode="including"){
+ const selected=new Set(positions)
  const races=new Map(),pairs=new Map()
  const ordered=names=>names.slice().sort((a,b)=>a.localeCompare(b))
  const make=names=>({names:ordered(names),matches:[],ahead:[0,0],total:0})
@@ -252,6 +253,7 @@ function rankFinishPairs(entries,named,slots,adjacent){
      const a=rows[i],b=rows[j]
      if(a.f===b.f||!named.every(n=>a.driver===n||b.driver===n))continue
      if(adjacent?Math.abs(a.f-b.f)!==1:!slots.includes(a.f)||!slots.includes(b.f))continue
+     if(adjacent&&selected.size&&(positionMode==="only"?!(selected.has(a.f)&&selected.has(b.f)):!(selected.has(a.f)||selected.has(b.f))))continue
      const names=[a.driver,b.driver],key=id(names)
      if(!pairs.has(key))pairs.set(key,make(names))
      const pair=pairs.get(key),finish=[a,b].sort((x,y)=>x.f-y.f)
@@ -328,9 +330,11 @@ function ask(data,raw,override={}){
  const exactPair=sharedSlots.length===2&&new Set(sharedSlots).size===2&&sharedSlots.every(n=>n>=1&&n<=20)&&(named.length===2||explicitPair)
  if(named.length<=2&&(adjacent||exactPair)){
    const scope=filters.filter(f=>f!==driverFilter)
-   const pairs=rankFinishPairs(data.filter(x=>scope.every(f=>f.fn(x))),named,sharedSlots,adjacent)
+   const pairPositions=adjacent?uniq((override.pairPositions||[]).filter(n=>Number.isInteger(n)&&n>=1&&n<=15)).sort((a,b)=>a-b):[]
+   const pairPositionMode=pairPositions.length>1&&override.pairPositionMode==="only"?"only":"including"
+   const pairs=rankFinishPairs(data.filter(x=>scope.every(f=>f.fn(x))),named,sharedSlots,adjacent,pairPositions,pairPositionMode)
    const title=adjacent?'Adjacent finishes':'Shared finishes · '+sharedSlots.slice().sort((a,b)=>a-b).map(n=>'P'+n).join(' & ')
-   return {shared:true,pairs,title,names:named,matches:named.length===2?pairs[0].matches:[],adjacent,filters:scope.map(f=>f.title),notes}
+   return {shared:true,pairs,title,names:named,matches:named.length===2?pairs[0].matches:[],adjacent,pairPositions,pairPositionMode,filters:scope.map(f=>f.title),notes}
  }
  if(named.length>=2&&sharedSlots.length===named.length&&new Set(sharedSlots).size===sharedSlots.length&&sharedSlots.every(n=>n>=1&&n<=20)&&! /\b(?:top|outside|at least|at most|or worse|or better)\b/.test(sharedPositions[0])){
    const races=new Map()
@@ -477,13 +481,13 @@ if(typeof window==='undefined')return
 window.mountGtoQuestions=load=>{
  const host=document.querySelector('#ask-gto')
  const ui=host.attachShadow({mode:'open'})
- const examples=['Most laps led starting in P6','Wins in one-offs','Most laps led starting top 3 in gr4s','Best average finish at Daytona']
+ const examples=['Most laps led starting in P6','Wins in one-offs','Most laps led starting top 3 in gr4s','Best average finish at Daytona','Most times finishing beside each other']
  const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
- ui.innerHTML=`<link rel="stylesheet" href="ask.css?v=3"><section><header><h2>Ask GTO</h2><small>Race archive</small></header>
+ ui.innerHTML=`<link rel="stylesheet" href="ask.css?v=pair-positions-public-1"><section><header><h2>Ask GTO</h2><small>Race archive</small></header>
  <form><div class="box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="M15 15L22 22"/></svg><input type="search" autocomplete="off" aria-label="Ask about GTO results" placeholder="Most laps led starting in P6" maxlength="1000" enterkeyhint="search"></div><button class="go">Rank it →</button></form>
  <div class="samples">${examples.map(x=>'<button>'+x+'</button>').join('')}</div><div id="out" aria-live="polite"></div></section>`
  const el=x=>ui.querySelector(x),out=el('#out'),input=el('input')
- let data,query='',answer,override={},expanded=false
+ let data,query='',answer,override={},expanded=false,positionFilterOpen=false
  const options=(obj,v)=>Object.entries(obj).map(([k,l])=>'<option value="'+k+'" '+(v===k?'selected':'')+'>'+esc(Array.isArray(l)?l[0]:l)+'</option>').join('')
  function run(){
  data??=load()
@@ -498,7 +502,7 @@ window.mountGtoQuestions=load=>{
    return
  }
  if(answer.pairs){
-   const {title,pairs,adjacent,filters,notes}=answer
+   const {title,pairs,adjacent,filters,notes,pairPositions,pairPositionMode}=answer
    const shown=expanded?pairs:pairs.slice(0,6)
    const firstName=n=>n.split(' ')[0]
    const h2h=p=>p.total?(p.leader?firstName(p.leader)+' leads':'Tied'):'No matches'
@@ -506,6 +510,16 @@ window.mountGtoQuestions=load=>{
    <p class="scope">${filters.length?filters.map(esc).join(' &nbsp;·&nbsp; '):'All seasons'}</p>
    ${notes.map(n=>'<p class="note">'+esc(n)+'</p>').join('')}
    <p class="summary">${adjacent?'Finishing positions exactly one place apart in the same race.':'Both requested positions in the same race, in either order.'} Head-to-head is only for these matching races; scores follow the driver order shown.</p>
+   ${adjacent?`<details id="pair-position-filter" class="pair-position-filter"${positionFilterOpen||pairPositions.length?' open':''}>
+     <summary><strong>Looking for a certain position?</strong><span class="position-selection">${pairPositions.length?esc(pairPositions.map(n=>'P'+n).join(', ')):'All positions'}</span></summary>
+     <div class="position-filter-body">
+       <div class="position-chips" role="group" aria-label="Finishing positions">${Array.from({length:15},(_,i)=>i+1).map(n=>`<button type="button" data-pair-position="${n}" aria-pressed="${pairPositions.includes(n)}">P${n}</button>`).join('')}</div>
+       ${pairPositions.length>1?`<div class="position-mode" role="group" aria-label="Match selected positions">
+         <button type="button" data-pair-mode="including" aria-pressed="${pairPositionMode==='including'}">Including</button>
+         <button type="button" data-pair-mode="only" aria-pressed="${pairPositionMode==='only'}">Only</button></div>`:''}
+       <p class="summary position-help">${!pairPositions.length?'Select one or more positions to narrow the adjacent-finish rankings.':pairPositionMode==='only'?'Both drivers must finish in selected positions.':'At least one driver must finish in a selected position.'} Each pair still has to finish exactly one place apart.</p>
+       ${pairPositions.length?'<button type="button" id="reset-pair-positions">Reset positions</button>':''}
+     </div></details>`:''}
    <div class="line pair-line titles"><span>Rank</span><span>Drivers</span><span>Total</span><span>Head-to-head</span></div>
    ${shown.map(p=>`<details${pairs.length===1&&p.total?' open':''}><summary class="line pair-line"><b>${p.rank}</b><strong>${esc(p.names[0])}<br>${esc(p.names[1])}</strong><b>${p.total}</b><span class="pair-h2h"><b>${p.ahead.join(' – ')}</b><small>${esc(h2h(p))}</small></span></summary>
    <div class="breakdown">${p.matches.length?p.matches.map(rows=>`<a href="?season=${rows[0].year}&round=${rows[0].round}#results"><strong>${esc(rows[0].race)} ↗</strong><span>${rows.map(d=>esc('P'+d.f+' '+d.driver)).join(' · ')}</span></a>`).join(''):'<p class="note">No races match those positions together.</p>'}</div></details>`).join('')}
@@ -513,6 +527,28 @@ window.mountGtoQuestions=load=>{
    ${pairs.length>6?'<button id="more">'+(expanded?'Show top 6':'Show all '+pairs.length)+' ↕</button>':''}</div>`
    el('#clear').onclick=()=>{out.replaceChildren();input.value='';input.focus()}
    if(el('#more'))el('#more').onclick=()=>{expanded=!expanded;render()}
+   if(adjacent){
+     const filter=el('#pair-position-filter')
+     filter.ontoggle=()=>{positionFilterOpen=filter.open}
+     const change=(positions,mode,focus)=>{
+       override.pairPositions=positions
+       override.pairPositionMode=positions.length>1?mode:'including'
+       positionFilterOpen=true
+       run()
+       el(focus)?.focus({preventScroll:true})
+     }
+     filter.querySelectorAll('[data-pair-position]').forEach(button=>button.onclick=()=>{
+       const n=Number(button.dataset.pairPosition)
+       const positions=pairPositions.includes(n)?pairPositions.filter(v=>v!==n):[...pairPositions,n]
+       change(positions,pairPositionMode,'[data-pair-position="'+n+'"]')
+     })
+     filter.querySelectorAll('[data-pair-mode]').forEach(button=>button.onclick=()=>{
+       const mode=button.dataset.pairMode
+       change(pairPositions,mode,'[data-pair-mode="'+mode+'"]')
+     })
+     const reset=el('#reset-pair-positions')
+     if(reset)reset.onclick=()=>change([],'including','[data-pair-position="1"]')
+   }
    return
  }
  if(answer.shared){
@@ -544,7 +580,7 @@ window.mountGtoQuestions=load=>{
  el('#clear').onclick=()=>{out.replaceChildren();input.value='';input.focus()}
  if(el('#more'))el('#more').onclick=()=>{expanded=!expanded;render()}
  }
- function submit(){query=input.value;override={};input.blur();run()}
+ function submit(){query=input.value;override={};positionFilterOpen=false;input.blur();run()}
  el('form').onsubmit=e=>{e.preventDefault();submit()}
  el('.samples').onclick=e=>{if(e.target.tagName==='BUTTON'){input.value=e.target.textContent;submit()}}
 }

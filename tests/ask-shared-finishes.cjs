@@ -76,7 +76,7 @@ for(const query of [
   assert.deepEqual(pairs[0].ahead,target.ahead,query);
   assert.deepEqual(pairs[0].matches.map(rows=>rows[0].order),target.orders,query);
 }
-for(const query of ['most time two drivers finished beside each other','most times two drivers finished next to each other','most driver pairs finishing adjacent to each other']){
+for(const query of ['Most times finishing beside each other','most time two drivers finished beside each other','most times two drivers finished next to each other','most driver pairs finishing adjacent to each other']){
   const {pairs}=ask(records,query);
   assert.equal(pairs.length,allAdjacent.size,query);
   for(const [i,p] of pairs.entries()){
@@ -101,3 +101,42 @@ assert.deepEqual(ask(sample,'Jack and Colin finishing first and fourth').pairs[0
 assert(ask(records,'most times two drivers finished first and second').pairs.length>1);
 const ranked=ask(records,'most time two drivers finished beside each other').pairs;
 console.log('Colin/Jack:',target,'Top 5:',ranked.slice(0,5).map(p=>({names:p.names,total:p.total,ahead:p.ahead,leader:p.leader})));
+
+// Position-specific filtering must recalculate the count, rank and H2H,
+// including the named-pair query, never merely hide unrelated race links.
+const query='most time two drivers finished beside each other';
+for(const positions of [[],[1],[1,2],[2,3,4],[2,5],[14,15],Array.from({length:15},(_,i)=>i+1)]){
+ for(const mode of ['including','only']){
+   const result=ask(records,query,{pairPositions:positions,pairPositionMode:mode});
+   const expected=new Map();
+   const selected=new Set(positions),effective=positions.length>1?mode:'including';
+   for(const order of new Set(records.map(r=>r.order))){
+     const rows=records.filter(r=>r.order===order);
+     for(const a of rows)for(const b of rows){
+       if(b.f!==a.f+1)continue;
+       if(selected.size&&(effective==='only'?!(selected.has(a.f)&&selected.has(b.f)):!(selected.has(a.f)||selected.has(b.f))))continue;
+       const names=[a.driver,b.driver].sort((x,y)=>x.localeCompare(y)),id=names.join('|');
+       const p=expected.get(id)||{total:0,ahead:[0,0],orders:[]};
+       p.total++;p.ahead[names.indexOf(a.driver)]++;p.orders.push(order);expected.set(id,p);
+     }
+   }
+   assert.equal(result.pairs.length,expected.size,JSON.stringify([positions,mode]));
+   assert.equal(result.pairPositionMode,effective);
+   result.pairs.forEach((p,i)=>{
+     const e=expected.get(p.names.join('|'));
+     assert.equal(p.total,e.total);
+     assert.deepEqual(p.ahead,e.ahead);
+     assert.deepEqual(p.matches.map(r=>r[0].order),e.orders);
+     if(i)assert(p.total<=result.pairs[i-1].total);
+   });
+   const pair=ask(records,'Colin and Jack finishing beside each other',{pairPositions:positions,pairPositionMode:mode}).pairs[0];
+   const e=expected.get('Colin Mckevitt|Jack Mckevitt');
+   assert.equal(pair.total,e?.total||0);
+   assert.deepEqual(pair.ahead,e?.ahead||[0,0]);
+ }
+}
+const p12=ask(records,query,{pairPositions:[1,2],pairPositionMode:'only'});
+assert.equal(p12.pairs.find(p=>p.names.join('|')==='Colin Mckevitt|Jack Mckevitt').total,1);
+for(const p of p12.pairs)assert(p.matches.every(r=>r[0].f===1&&r[1].f===2));
+assert.equal(ask(records,query,{pairPositions:[2,5],pairPositionMode:'only'}).pairs.length,0);
+console.log('Verified position filters for both modes, one/multiple positions, zero matches, and all positions on every archive race.');
