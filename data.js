@@ -74,3 +74,18 @@ window.GTO_DATA.seasons.push({
     driver.results[raceIndex].points = window.GTO_DATA.pointsSystem[String(position)];
   });
 })();
+
+// Classified missing historical finishes confirmed on December 23, 2026.
+(() => {
+  const corrections = [
+    { season: '2', round: 8, driver: 'Zay Smitty', position: 11 },
+    { season: '3', round: 3, driver: 'Trevor Levine', position: 14 },
+    { season: '3', round: 6, driver: 'Dante Quarato', position: 10 }
+  ];
+  for (const { season, round, driver, position } of corrections) {
+    const entry = window.GTO_DATA.seasons.find(s => s.id === season)
+      .drivers.find(d => d.name === driver).results[round - 1];
+    entry.position = position;
+    entry.points = window.GTO_DATA.pointsSystem[String(position)];
+  }
+})();

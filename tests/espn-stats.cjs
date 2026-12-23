@@ -17,7 +17,7 @@ const expected=[
  ['repeat-led','Colin Mckevitt',89,16],
  ['led-after-bottom-half','Bard Wurton',44,17],
  ['led-from-outside-top5','Dante Quarato',10,17],
- ['missed-race-return','Dante Quarato',3.25,13],
+ ['missed-race-return','Dante Quarato',10/3,12],
  ['qualify-after-bottom-half','Colin Mckevitt',11,15],
  ['odd-laps-no-podium','Bard Wurton',40,19],
  ['consecutive-improvement','Colin Mckevitt',9,17],
