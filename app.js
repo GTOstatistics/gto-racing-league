@@ -510,7 +510,7 @@
   elements.carClassContent.addEventListener('click', (event) => { const button = event.target.closest('[data-car-sort-key]'); if (!button) return; const key = button.dataset.carSortKey; if (state.carSortKey === key) state.carSortDirection = state.carSortDirection === 'asc' ? 'desc' : 'asc'; else { state.carSortKey = key; state.carSortDirection = sortDefaults[key]; } renderCarClassStats(); });
   elements.standingsHeaders.addEventListener('click', (event) => { const button = event.target.closest('[data-sort-key]'); if (!button) return; const key = button.dataset.sortKey; if (state.sortKey === key) state.sortDirection = state.sortDirection === 'asc' ? 'desc' : 'asc'; else { state.sortKey = key; state.sortDirection = sortDefaults[key]; } const season = getSeason(); renderStandings(calculateStandings(season, { applyChampionshipPointDrops: getStandingsUsePointDrops(season), applyChampionshipBonusPoints: true })); });
   elements.standingsViewControls?.addEventListener('click', (event) => { const button = event.target.closest('[data-standings-mode]'); if (!button) return; state.standingsMode = button.dataset.standingsMode; renderSeason(); });
-  elements.recordTypeTabs.addEventListener('click', (event) => { const tab = event.target.closest('[data-record-type]'); if (tab) { state.recordType = tab.dataset.recordType; renderRecords(); } });
+  elements.recordTypeTabs.addEventListener('click', (event) => { const tab = event.target.closest('[data-record-type]'); if (tab) { state.recordType = tab.dataset.recordType; renderRecords(); if(previewCurrent==='records')previewSave('records',true); } });
   elements.records.addEventListener('click', (event) => { const button = event.target.closest('[data-lead-sort-key]'); if (!button) return; const key = button.dataset.leadSortKey; if (state.leadSortKey === key) state.leadSortDirection = state.leadSortDirection === 'asc' ? 'desc' : 'asc'; else { state.leadSortKey = key; state.leadSortDirection = leadSortDefaults[key]; } renderRecords(); });
   elements.recordPositionTabs.addEventListener('click', (event) => { const tab = event.target.closest('[data-record-position]'); if (tab) { state.recordPosition = tab.dataset.recordPosition; renderRecords(); } });
   elements.leadPeriodTabs.addEventListener('click', (event) => { const tab = event.target.closest('[data-lead-period]'); if (tab) { state.leadPeriod = tab.dataset.leadPeriod; renderRecords(); } });
@@ -1489,8 +1489,51 @@
       drillDescriptors, 'data-extra-sort-key', (driver, key) =>
         positionRecordItems(driver.entries.filter(entry => entry[positionKey] === Number(key)), 'total', positionKey));
   }
+  // ESPN Stats: deterministic career-filtered metrics, no fabricated or handpicked driver scores.
+  let espnBoards, espnSelected='even-gains', espnSort={key:'rank',direction:1}, espnExpanded=null;
+  function renderEspnStats() {
+    if (!window.GTO_ESPN_STATS) { elements.records.textContent='ESPN Stats is loading. Refresh to try again.';return; }
+    const trackName=race=>window.GTO_TRACK_STATS.trackName(race.historyTrack?{name:race.historyTrack}:race);
+    espnBoards ||= window.GTO_ESPN_STATS.build(seasons,trackName,getCarClass);
+    const board=espnBoards.find(b=>b.id===espnSelected)||espnBoards[0];
+    const optionHost=document.getElementById('espn-option-tabs');
+    optionHost.innerHTML=espnBoards.map(b=>'<button type="button" class="position-tab espn-option" data-espn-stat="'+b.id+'" aria-pressed="'+(b.id===board.id)+'">'+escapeHtml(b.title)+'</button>').join('');
+    const scoreText=n=>board.mean?(board.plus&&n>0?'+':'')+n.toFixed(2):String(n);
+    const roundLink=x=>'<a class="profile-jump-link" href="?season='+encodeURIComponent(x.seasonId)+'&amp;round='+x.round+'#results">'+escapeHtml(x.season+' · R'+x.round+' · '+x.race)+'</a>';
+    const columns=[['rank','Rank'],['name','Driver'],['score',board.label],['count','Matching races']];
+    const ordered=[...board.rows].sort((a,b)=>espnSort.direction*(espnSort.key==='name'?displayDriverName(a.name).localeCompare(displayDriverName(b.name)):a[espnSort.key]-b[espnSort.key])||a.rank-b.rank||a.name.localeCompare(b.name));
+    const details=(row)=>row.matches.slice().reverse().map(({race:x,value})=>{
+      const prior=board.id==='return-improvement'?x.priorTrack:(board.previous||['bounce-back','even-bounceback'].includes(board.id))?x.prev:null;
+      const contribution=board.id==='return-improvement'?(value>0?'+':'')+value:board.mean&&board.asc?'P'+value:board.id==='bounce-back'||board.bounce?'+'+(x.prev.f-x.f)+' places':String(value);
+      return '<li><div>'+roundLink(x)+'<small>Qualified '+position(x.q)+' · Finished '+position(x.f)+(x.l>0?' · '+x.l+' laps led':'')+(x.fl?' · Fastest lap':'')+(prior?' · Previous: '+escapeHtml(prior.season+' R'+prior.round)+' '+position(prior.f)+' of '+prior.field:'')+(board.previousTwo&&x.prev2?' · Two starts back: '+escapeHtml(x.prev2.season+' R'+x.prev2.round)+' '+position(x.prev2.f):'')+(board.missed?' · '+(x.order-x.prev.order-1)+' rounds missed':'')+'</small></div><strong>'+escapeHtml(contribution)+'</strong></li>';
+    }).join('');
+    const rows=ordered.map(row=>{
+      const expanded=espnExpanded===row.name;
+      return '<tr><td class="standing-rank'+(row.rank<=3?' top-three':'')+'">'+row.rank+'</td><td>'+driverLink(row.name,'record-driver-link')+'</td><td class="record-total"><button type="button" class="leaderboard-stat-button" data-espn-detail="'+escapeHtml(row.name)+'" aria-expanded="'+expanded+'" aria-label="'+escapeHtml(displayDriverName(row.name)+': '+scoreText(row.score)+' '+board.label)+'">'+scoreText(row.score)+'</button></td><td><button type="button" class="leaderboard-stat-button" data-espn-detail="'+escapeHtml(row.name)+'" aria-expanded="'+expanded+'" aria-label="'+escapeHtml(displayDriverName(row.name)+': '+row.count+' matching races')+'">'+row.count+'</button></td></tr>'+
+        (expanded?'<tr class="espn-detail-row standings-bonus-breakdown-row"><td colspan="4"><div class="espn-detail"><p class="leaderboard-drill-heading">'+escapeHtml(displayDriverName(row.name))+' · '+scoreText(row.score)+' '+escapeHtml(board.label.toLowerCase())+'</p><ul>'+details(row)+'</ul></div></td></tr>':'');
+    }).join('');
+    elements.records.innerHTML='<div class="records-header espn-header"><div><p class="eyebrow">ESPN Stats · All seasons</p><h3>'+escapeHtml(board.title)+'</h3></div><p>'+escapeHtml(board.note)+' Tap a stat to see the races.</p></div>'+
+      '<div class="table-shell records-table-shell"><table class="records-table espn-table"><thead><tr>'+columns.map(([key,label])=>'<th scope="col"'+(espnSort.key===key?' aria-sort="'+(espnSort.direction===1?'ascending':'descending')+'"':'')+'><button type="button" class="sort-button" data-espn-sort="'+key+'">'+escapeHtml(label)+(espnSort.key===key?(espnSort.direction===1?' ▲':' ▼'):'')+'</button></th>').join('')+'</tr></thead><tbody>'+(rows||'<tr><td colspan="4">No qualifying results in the archive.</td></tr>')+'</tbody></table></div>';
+  }
+  const espnClick=event=>{
+    const stat=event.target.closest('[data-espn-stat]'),sort=event.target.closest('[data-espn-sort]'),detail=event.target.closest('[data-espn-detail]');
+    if(stat){espnSelected=stat.dataset.espnStat;espnSort={key:'rank',direction:1};espnExpanded=null;}
+    else if(sort){const key=sort.dataset.espnSort;const board=espnBoards.find(b=>b.id===espnSelected);espnSort={key,direction:espnSort.key===key?-espnSort.direction:key==='rank'||key==='name'||key==='score'&&board.asc?1:-1};}
+    else if(detail){const name=detail.dataset.espnDetail;espnExpanded=espnExpanded===name?null:name;}
+    else return;
+    renderEspnStats();
+    const attr=stat?'data-espn-stat':sort?'data-espn-sort':'data-espn-detail';const value=(stat||sort||detail).getAttribute(attr);
+    const matches=[...(stat?document.getElementById('espn-option-tabs'):elements.records).querySelectorAll('['+attr+']')].filter(x=>x.getAttribute(attr)===value);
+    (detail&&detail.closest('td')?.cellIndex===3?matches[1]:matches[0])?.focus({preventScroll:true});
+  };
+  elements.records.addEventListener('click',espnClick);
+  document.getElementById('espn-option-tabs')?.addEventListener('click',espnClick);
+
   function renderRecords() {
     renderRecordTypeTabs(); renderRecordPositionTabs(); renderLeadPeriodTabs();
+    const espnOptions=document.getElementById('espn-option-tabs');if(espnOptions)espnOptions.hidden=state.recordType!=='espn';
+    if(document.querySelector('#records:not([hidden])'))document.querySelector('#main-content>.season-picker').hidden=state.recordType==='espn';
+    if (state.recordType === 'espn') { renderEspnStats(); return; }
     if (state.recordType === 'special') { renderSpecialRecords(); return; }
     if (state.recordType === 'lead-percentage') { renderLeadPercentageRecords(); return; }
     if (state.recordType === 'conversion') { renderConversionRates(); return; }
@@ -3731,7 +3774,7 @@
     for(const [key] of previewPanels)document.getElementById(key).hidden=key!==id;
     for(const el of document.querySelectorAll('#main-content>.snapshot,#main-content>.did-you-know-wrap'))el.hidden=true;
     document.querySelector('#main-content>.scoring').hidden=id!=='standings';
-    document.querySelector('#main-content>.season-picker').hidden=group==='fantasy-league'||group==='track-history'||group==='car-stats'||id==='all-races'||id==='driver-head-to-head';
+    document.querySelector('#main-content>.season-picker').hidden=group==='fantasy-league'||group==='track-history'||group==='car-stats'||id==='all-races'||id==='driver-head-to-head'||id==='records'&&state.recordType==='espn';
     for(const el of previewNav.querySelectorAll('a')){
       if(el.hash==='#'+group)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');
     }
@@ -3746,6 +3789,7 @@
     if (state.explicitSeason) url.searchParams.set('season',getSeason().id);
     else url.searchParams.delete('season');
     if (id==='results') url.searchParams.set('round',String(state.roundIndex+1)); else url.searchParams.delete('round');
+    if(id==='records'&&state.recordType==='espn')url.searchParams.set('record','espn');else url.searchParams.delete('record');
     if (id==='track-history' && state.trackDetailExplicit && state.selectedTrack) url.searchParams.set('track',state.selectedTrack); else url.searchParams.delete('track');
     if (id==='driver-profile'){const selected=driverProfileController.current();if(selected)url.searchParams.set('driver',selected.profileId);}
     else url.searchParams.delete('driver');
@@ -3778,6 +3822,7 @@
   function previewRead(){
     const url=new URL(location.href);
     const id=url.hash.slice(1)||'top';
+    if(id==='records'&&url.searchParams.get('record')==='espn')state.recordType='espn';
     const found=seasons.findIndex(s=>s.id===url.searchParams.get('season'));
     state.seasonIndex=found>=0?found:getDefaultSeasonIndex();
     state.explicitSeason=found>=0;

@@ -398,3 +398,22 @@ a:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid #ffc
   .site-header nav a { padding-inline: 8px; }
   .appearance-picker span { padding-inline: 10px; }
 }
+
+/* ESPN records use the same two-column selection buttons and site theme. */
+#records .espn-options:not([hidden]){display:grid;grid-column:span 5;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--record-option-gap,8px)}
+#records .records-controls .espn-option{min-height:64px;padding:10px 12px;font-size:clamp(16px,1.45vw,22px);line-height:1.2;white-space:normal;overflow-wrap:break-word;text-align:center}
+@media(max-width:850px){#records .espn-options:not([hidden]){grid-column:1/-1}}
+.espn-header{align-items:center}
+.espn-header h3{font-size:clamp(24px,2.5vw,36px);line-height:1.15}
+.espn-header>p{max-width:42%;font-size:clamp(14px,1.2vw,18px)}
+.espn-table{min-width:0;table-layout:fixed}
+.espn-table :is(th,td){white-space:normal;text-align:center;font-size:clamp(16px,1.6vw,25px)}
+.espn-table th:nth-child(1){width:12%}.espn-table th:nth-child(2){width:40%}.espn-table th:nth-child(3){width:26%}
+.espn-table th:nth-child(2),.espn-table td:nth-child(2){text-align:left}
+.espn-table .sort-button{white-space:normal;font-size:clamp(14px,1.35vw,20px)!important;letter-spacing:.04em}
+.espn-detail-row td{text-align:left}
+.espn-detail ul{list-style:none;margin:0;padding:0}
+.espn-detail li{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:12px 0;border-top:1px solid var(--line);font-size:clamp(15px,1.45vw,22px)}
+.espn-detail li small{display:block;color:var(--muted);font-size:.82em;margin-top:4px}
+.espn-detail li strong{white-space:nowrap;color:var(--ink)}
+@media(max-width:700px) and (pointer:fine){.espn-header>p{max-width:100%;text-align:left}.espn-header{display:grid}.espn-table :is(th,td){font-size:14px;padding:8px 4px}}

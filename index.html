@@ -27,7 +27,7 @@
 
   <link rel="manifest" href="site.webmanifest?v=gto-logo-2026" />
   <link rel="stylesheet" href="styles.css?v=gto-preview-release-57" />
-  <link rel="stylesheet" href="preview.css?v=gto-nav-fit-1">
+  <link rel="stylesheet" href="preview.css?v=gto-espn-public-1">
   <script id="gto-ios-home-screen-detection">
     (() => {
       // Safari's installed-app flag also handles launches that don't expose the CSS display mode.
@@ -272,8 +272,10 @@
             <button type="button" role="tab" class="record-type-tab" data-record-type="special" aria-selected="false">Other records</button>
             <button type="button" role="tab" class="record-type-tab" data-record-type="lead-percentage" aria-selected="false">Laps led %</button>
             <button type="button" role="tab" class="record-type-tab" data-record-type="conversion" aria-selected="false">Conversion rates</button>
+            <button type="button" role="tab" class="record-type-tab" data-record-type="espn" aria-selected="false">ESPN Stats</button>
           </div>
           <div id="record-position-tabs" class="position-tabs" role="group" aria-label="Position filter"></div>
+          <div id="espn-option-tabs" class="espn-options" role="group" aria-label="Choose ESPN statistic" hidden></div>
         </div>
         <div id="lead-period-tabs" class="lead-period-tabs" aria-label="Laps led period"></div>
         <div id="records-content" class="records-content" aria-live="polite"></div>
@@ -370,7 +372,8 @@
   <script src="track-leaderboards.js?v=gto-overall-1"></script>
   <script src="records-update.js?v=gto-dmitri-display-1"></script>
   <script src="questions.js?v=random-stat-1"></script>
-  <script src="app.js?v=gto-driver-h2h-public-1"></script>
+  <script src="espn-stats.js?v=espn-2"></script>
+  <script src="app.js?v=gto-espn-public-1"></script>
   <script src="table-fit.js?v=gto-fantasy-admin-layout"></script>
   <script src="fantasy.js?v=gto-fantasy-stat-repair"></script>
   </body>
