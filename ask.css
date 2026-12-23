@@ -23,5 +23,10 @@ form{margin:.8em 0}.box{flex:1;min-width:0;background:var(--surface-soft);border
 #reset-pair-positions{font-size:.85em;margin-top:.2em}
 @media(max-width:660px){.pair-position-filter>summary{flex-wrap:wrap}.position-chips button{padding-inline:.1em}.position-selection{text-align:left}}
 
-/* Keep the fifth quick question centered across both columns. */
-.samples button:last-child:nth-child(odd){grid-column:1/-1}
+/* Eight equal-width quick searches, four rows, on every screen. */
+.samples{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5em;overflow:visible}
+.samples button{width:100%;min-width:0;height:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.25;padding:.65em .45em}
+.samples button:last-child{border-color:var(--accent-solid);color:var(--accent)}
+
+/* Unique winners and poles: keep range and sequence readable on phones. */
+.distinct-line,.distinct-line.titles{grid-template-columns:3em minmax(0,1fr) 18%}.distinct-names{display:block;text-transform:none;letter-spacing:0;line-height:1.5;margin-top:.25em;font-weight:500;overflow-wrap:anywhere}.distinct-line strong{min-width:0;overflow-wrap:anywhere}@media(max-width:660px){.distinct-line,.distinct-line.titles{grid-template-columns:2.1em minmax(0,1fr) 17%;gap:.3em;padding-inline:.35em}}

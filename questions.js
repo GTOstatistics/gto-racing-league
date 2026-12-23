@@ -269,6 +269,40 @@ function rankFinishPairs(entries,named,slots,adjacent,positions=[],positionMode=
  })
  return list
 }
+// Rank maximal chronological windows with no repeated award recipient.
+// A repeat slides the beginning past the previous occurrence, so overlapping
+// record runs can qualify. Unknown or ambiguous awards interrupt the streak.
+function distinctAwardRuns(data,scope,award){
+ const races=new Map()
+ for(const d of data){if(!races.has(d.order))races.set(d.order,[]);races.get(d.order).push(d)}
+ const included=new Set(scope.map(d=>d.order))
+ const runs=[]
+ let window=[]
+ const record=()=>{if(window.length)runs.push({rows:window.slice(),score:window.length})}
+ for(const [order,rows] of [...races].sort(([a],[b])=>a-b)){
+   if(!included.has(order))continue
+   const recipients=rows.filter(d=>award==='pole'?Number(d.pole)===1:Number(d.f)===1)
+   if(recipients.length!==1){record();window=[];continue}
+   const row=recipients[0]
+   const repeat=window.findIndex(d=>d.driver===row.driver)
+   if(repeat!==-1){record();window=window.slice(repeat+1)}
+   window.push(row)
+ }
+ record()
+ runs.sort((a,b)=>b.score-a.score||a.rows[0].order-b.rows[0].order)
+ runs.forEach((r,i)=>{r.rank=i&&r.score===runs[i-1].score?runs[i-1].rank:i+1})
+ return runs
+}
+function distinctAwardQuery(raw){
+ const t=clean(raw)
+ const distinct=/\b(?:different|unique|distinct|non repeating|without repeats|without repeating|no repeats?|no repeat|no repeating|no driver repeating|no driver repeats?)\b/.test(t)
+ if(!distinct)return null
+ const streak=/\b(?:streaks?|longest|consecutive|straight|in a row|back to back|runs?|sequence|stretch)\b/.test(t)
+ const pole=/\b(?:poles?|pole sitters?|qualifying winners?|qualifiers?|p1 starts?)\b/.test(t)
+ const win=/\b(?:wins?|winners?|winning drivers?|victors?|victories)\b/.test(t)
+ const direct=/^(?:(?:different|unique|distinct) (?:poles?|pole sitters?|winners?|qualifying winners?))\b/.test(t)
+ return (streak||direct)&&(pole||win)?(pole?'pole':'wins'):null
+}
 function ask(data,raw,override={}){
  if(flagged(raw))return {message:'Did Blam put you up to this?'}
  const notes=[],filters=[]
@@ -318,6 +352,14 @@ function ask(data,raw,override={}){
  if(!hits.size)continue
  const title=[...hits].map(v=>v==='Porshe'?'Porsche':v).join(' / ')
  add(title,d=>hits.has(d[k]),true)
+ }
+ // League-level streaks count consecutive distinct recipients, not repeated
+ // awards for one driver. Respect the normal season/track/car race scope.
+ const award=distinctAwardQuery(raw)
+ if(award){
+   const scoped=data.filter(d=>filters.every(f=>f.fn(d)))
+   const runs=distinctAwardRuns(data,scoped,award)
+   return {distinctRuns:true,award,runs,title:award==='pole'?'Longest streaks of different pole sitters':'Longest streaks of different winners',filters:filters.map(f=>f.title),notes}
  }
  // Joint exact finishing positions are a race-level condition, not two
  // independent driver totals. Either driver may occupy either position.
@@ -476,18 +518,83 @@ function ask(data,raw,override={}){
  }
  return {key,group,title,list,filters:filters.map(f=>f.title).concat(minimum>1?[minimum+'+ starts']:[]),notes,fallback,pct:['rate','share'].includes(mode),asc}
 }
-if(typeof module!=='undefined')module.exports=ask
+// Discover supported questions from real archive dimensions, and validate the
+// actual answer before displaying it. No filler or unrelated fallback rankings.
+function randomLeaderboard(data,previous=[],rng=Math.random){
+ if(!data.length)return null
+ const pick=a=>a[Math.min(a.length-1,Math.floor(rng()*a.length))]
+ const positions=Array.from({length:15},(_,i)=>i+1)
+ const tracks=uniq(data.map(d=>d.track).filter(Boolean)),cars=uniq(data.map(d=>d.car).filter(Boolean))
+ const seasons=uniq(data.map(d=>d.year).filter(Boolean)),drivers=uniq(data.map(d=>d.driver).filter(Boolean))
+ const scopes=['','',...seasons.map(y=>' in season '+y),...tracks.map(t=>' at '+t),...cars.map(c=>' in '+c),' in one-offs',' excluding one-offs',' in the last 5 races',' in the last 10 races',' in crown jewel races']
+ const regular=[
+ ['wins','Most wins'],['pods','Most podiums'],['pole','Most poles'],['fl','Most fastest laps'],['led','Most laps led'],
+ ['mll','Most laps led awards'],['starts','Most race starts'],['pts','Most points'],['bonus','Most bonus points'],['invert','Most inversions'],
+ ['gain','Most places gained'],['loss','Most places lost'],['net','Net places gained'],['finish','Best average finish'],['finish','Worst average finish'],
+ ['grid','Best average qualifying'],['power','Highest average power rating'],['spread','Most consistent finishes'],
+ ['laps','Most laps completed'],['tracks','Most different tracks'],['cars','Most different car classes'],['racesLed','Most races led'],
+ ['wins','Win percentage'],['pods','Podium percentage'],['pole','Pole percentage'],['led','Percentage of laps led'],
+ ['wins','Longest winning streak'],['pods','Longest podium streak'],['pole','Longest pole streak'],['gain','Biggest comeback'],['loss','Biggest drop'],
+ ['led','Most laps led in a single race'],['pts','Most points in a single race']
+ ]
+ const condition=()=>{
+   const n=pick(positions)
+   return pick([' starting in P'+n,' finishing in P'+n,' starting top '+pick([3,5,10]),' finishing top '+pick([3,5,10]),' starting outside top '+pick([3,5]),' finishing outside top '+pick([3,5]),' from pole',' from last',' when leading a lap',' without leading a lap',' without winning'])
+ }
+ const groupSuffix={driver:'',track:' by track',car:' by car',team:' by team',season:' by season',q:' by starting position',f:' by finish position',race:' by race'}
+ const nonzeroKeys=new Set(['wins','pods','pole','fl','led','mll','pts','bonus','invert','gain','loss','racesLed','starts','laps','tracks','cars'])
+ const seen=new Set(previous)
+ function valid(answer,key,group){
+   if(answer.message||answer.fallback||answer.notes?.some(n=>/No clear statistic|unavailable|No exact matches/.test(n)))return false
+   if(answer.distinctRuns)return answer.runs.filter(r=>r.score>=2).length>=5
+   if(answer.pairs)return answer.pairs.filter(p=>p.total>0).length>=5
+   if(!answer.list||answer.key!==key||answer.group!==group)return false
+   return answer.list.filter(r=>r.rows.length>=(key==='spread'?2:1)&&Number.isFinite(r.score)&&(!nonzeroKeys.has(key)||r.score>0)).length>=5
+ }
+ function make(){
+   const family=Math.floor(rng()*12)
+   let query,key,group='driver'
+   if(family===0){
+     query=pick(['Longest streak of different winners','Longest streak of different poles'])+(rng()<.35?pick(scopes):'')
+   }else if(family===1){
+     query='Most times finishing beside each other'+(rng()<.6?pick(scopes):'')
+   }else if(family===2){
+     const a=pick(positions),b=pick(positions.filter(n=>n!==a))
+     query='Most times two drivers finished P'+Math.min(a,b)+' and P'+Math.max(a,b)+(rng()<.3?pick(scopes):'')
+   }else{
+     const metric=pick(regular);key=metric[0];query=metric[1]
+     if(family===3&&drivers.length&&!query.startsWith('Longest')){query+=' when '+pick(drivers)+' wins'}
+     else if(family===4&&drivers.length&&key==='wins'){query+=' without '+pick(drivers)}
+     else if(family>=5&&family<=8&&!query.startsWith('Longest')){query+=condition()}
+     if((family===9||family===10)&&!query.startsWith('Longest')){
+       group=pick(Object.keys(groupSuffix));query+=groupSuffix[group]
+     }
+     if(family!==10&&rng()<.65)query+=pick(query.startsWith('Longest')?['','',...seasons.map(y=>' in season '+y)]:scopes)
+   }
+   return {query,key,group}
+ }
+ for(let i=0;i<100;i++){
+   const {query,key,group}=make();if(seen.has(query))continue
+   seen.add(query)
+   const answer=ask(data,query)
+   if(valid(answer,key,group))return {query,answer}
+ }
+ const fallback=regular.map(([key,query])=>({key,query})).filter(x=>!previous.includes(x.query))
+ while(fallback.length){const i=Math.min(fallback.length-1,Math.floor(rng()*fallback.length)),{key,query}=fallback.splice(i,1)[0],answer=ask(data,query);if(valid(answer,key,'driver'))return {query,answer}}
+ return null
+}
+if(typeof module!=='undefined'){module.exports=ask;module.exports.randomLeaderboard=randomLeaderboard}
 if(typeof window==='undefined')return
 window.mountGtoQuestions=load=>{
  const host=document.querySelector('#ask-gto')
  const ui=host.attachShadow({mode:'open'})
- const examples=['Most laps led starting in P6','Wins in one-offs','Most laps led starting top 3 in gr4s','Best average finish at Daytona','Most times finishing beside each other']
+ const examples=['Most laps led starting in P6','Wins in one-offs','Most laps led starting top 3 in gr4s','Best average finish at Daytona','Most times finishing beside each other','Longest streak of different winners','Longest streak of different poles','Random Leaderboard/Stat']
  const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
- ui.innerHTML=`<link rel="stylesheet" href="ask.css?v=pair-positions-public-1"><section><header><h2>Ask GTO</h2><small>Race archive</small></header>
+ ui.innerHTML=`<link rel="stylesheet" href="ask.css?v=random-stat-1"><section><header><h2>Ask GTO</h2><small>Race archive</small></header>
  <form><div class="box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="M15 15L22 22"/></svg><input type="search" autocomplete="off" aria-label="Ask about GTO results" placeholder="Most laps led starting in P6" maxlength="1000" enterkeyhint="search"></div><button class="go">Rank it →</button></form>
  <div class="samples">${examples.map(x=>'<button>'+x+'</button>').join('')}</div><div id="out" aria-live="polite"></div></section>`
  const el=x=>ui.querySelector(x),out=el('#out'),input=el('input')
- let data,query='',answer,override={},expanded=false,positionFilterOpen=false
+ let data,query='',answer,override={},expanded=false,positionFilterOpen=false,randomHistory=[]
  const options=(obj,v)=>Object.entries(obj).map(([k,l])=>'<option value="'+k+'" '+(v===k?'selected':'')+'>'+esc(Array.isArray(l)?l[0]:l)+'</option>').join('')
  function run(){
  data??=load()
@@ -499,6 +606,22 @@ window.mountGtoQuestions=load=>{
    message.className='note'
    message.textContent=answer.message
    out.replaceChildren(message)
+   return
+ }
+ if(answer.distinctRuns){
+   const {title,runs,award,filters,notes}=answer
+   const shown=expanded?runs:runs.slice(0,6)
+   const label=award==='pole'?'Pole sitter':'Winner'
+   out.innerHTML=`<div class="result"><header><h3>${esc(title)} ↓</h3><button id="clear">Clear ×</button></header>
+   <p class="scope">${filters.length?filters.map(esc).join(' &nbsp;·&nbsp; '):'All seasons'}</p>
+   ${notes.map(n=>'<p class="note">'+esc(n)+'</p>').join('')}
+   <p class="summary">Every race in a streak has a different ${label.toLowerCase()}. A driver cannot repeat within the same streak. Overlapping streaks are allowed; missing or ambiguous ${award==='pole'?'pole':'winner'} records break the streak.${filters.length?' Consecutive races within the selected scope.':''}</p>
+   <div class="line titles distinct-line"><span>Rank</span><span>Streak (first – last race)</span><span>Races</span></div>
+   ${shown.map(r=>{const first=r.rows[0],last=r.rows.at(-1);return `<details><summary class="line distinct-line"><b>${r.rank}</b><strong>S${first.year} R${first.round} – S${last.year} R${last.round}<small class="distinct-names">${r.rows.map(d=>esc(d.driver.split(' ')[0])).join(' · ')}</small></strong><b>${r.score}</b></summary><div class="breakdown">${r.rows.map(d=>`<a href="?season=${d.year}&round=${d.round}#results"><strong>${esc(d.race||('S'+d.year+' R'+d.round))} ↗</strong><span>${esc(d.driver)} · ${label}</span></a>`).join('')}</div></details>`}).join('')}
+   ${!runs.length?'<p class="note">No verified awards in this scope.</p>':''}
+   ${runs.length>6?'<button id="more">'+(expanded?'Show top 6':'Show all '+runs.length)+' ↕</button>':''}</div>`
+   el('#clear').onclick=()=>{out.replaceChildren();input.value='';input.focus()}
+   if(el('#more'))el('#more').onclick=()=>{expanded=!expanded;render()}
    return
  }
  if(answer.pairs){
@@ -582,7 +705,16 @@ window.mountGtoQuestions=load=>{
  }
  function submit(){query=input.value;override={};positionFilterOpen=false;input.blur();run()}
  el('form').onsubmit=e=>{e.preventDefault();submit()}
- el('.samples').onclick=e=>{if(e.target.tagName==='BUTTON'){input.value=e.target.textContent;submit()}}
+ el('.samples').onclick=e=>{
+   if(e.target.tagName!=='BUTTON')return
+   if(e.target.textContent!=='Random Leaderboard/Stat'){input.value=e.target.textContent;submit();return}
+   data??=load()
+   const picked=randomLeaderboard(data,[query,...randomHistory])
+   if(!picked){out.innerHTML='<p class="note">No new leaderboard has at least five qualifying entries right now.</p>';return}
+   query=picked.query;input.value=query;input.blur();override={};positionFilterOpen=false;expanded=false;answer=picked.answer
+   randomHistory=[query,...randomHistory].slice(0,15)
+   render()
+ }
 }
 })()
 
