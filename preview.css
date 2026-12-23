@@ -372,3 +372,29 @@ a:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid #ffc
 /* Explicitly override generic archive table cell typography. */
 #driver-head-to-head .driver-h2h-grid :is(th,td),#driver-head-to-head .driver-h2h-grid :is(th,td)>button{font-size:var(--driver-h2h-font);line-height:1.2}
 #driver-head-to-head .driver-h2h-grid small{font-size:.78em;line-height:1.25}
+/* Use the entire header row for larger, unbroken navigation labels. */
+.site-header {
+  container-type: inline-size;
+}
+.site-header nav {
+  gap: 4px !important;
+}
+.site-header nav a {
+  flex: 1 0 auto;
+  text-align: center;
+  font-size: clamp(16px, 1.8cqw, 26px);
+  padding: 14px 8px;
+  white-space: nowrap;
+}
+.appearance-picker {
+  flex: 0 0 auto;
+}
+.appearance-picker span {
+  font-size: clamp(16px, 1.8cqw, 26px);
+  padding: 9px 15px;
+  white-space: nowrap;
+}
+@media(max-width:700px) and (pointer:fine) {
+  .site-header nav a { padding-inline: 8px; }
+  .appearance-picker span { padding-inline: 10px; }
+}
