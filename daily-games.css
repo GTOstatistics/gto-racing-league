@@ -1,0 +1,114 @@
+#daily-games{padding-bottom:2.5rem;min-width:0}
+.daily-shell{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:clamp(18px,3vw,38px);color:var(--ink);box-shadow:var(--shadow)}
+.daily-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.daily-heading .eyebrow{color:var(--accent);margin-bottom:6px;font-size:.8rem;letter-spacing:.09em}
+.daily-heading h2{font-size:clamp(34px,5vw,56px);font-weight:950;letter-spacing:-.045em;line-height:1;margin:0 0 10px}
+.daily-heading p,.daily-shell p{font-size:1rem;line-height:1.4;color:var(--muted);margin:.65rem 0}
+.daily-shell button,.daily-shell input,.daily-shell select{font:inherit;font-size:1rem;min-height:45px;border-radius:7px;padding:10px 14px;max-width:100%;box-sizing:border-box}
+.daily-shell button{font-weight:800;cursor:pointer;white-space:normal;line-height:1.2;border:1px solid var(--line);background:var(--surface-soft);color:var(--ink)}
+.daily-shell button.daily-primary{color:var(--on-accent);background:var(--accent-solid);border-color:var(--accent-solid)}
+.daily-shell button:disabled{opacity:.5;cursor:not-allowed}
+.daily-shell input,.daily-shell select{background:var(--paper);color:var(--ink);border:1px solid var(--line);width:100%;min-width:0}
+.daily-shell input:focus,.daily-shell select:focus{outline:2px solid var(--accent);outline-offset:2px}
+.daily-shell label{display:block;font-size:.91rem;font-weight:750;margin-bottom:5px}
+.daily-modal{margin:1.25rem auto;max-width:820px;width:100%;padding:1rem 0}
+.daily-modal h3{font-size:1.65rem;margin:0 0 12px;font-weight:900;color:var(--ink)}
+.daily-form{display:grid;gap:.9rem}
+.daily-switch{display:flex;gap:8px;margin:1rem 0}
+.daily-switch button{flex:1}
+.daily-switch button[aria-pressed=true]{background:var(--surface-tint);color:var(--accent);border-color:var(--accent)}
+.daily-pin{font-size:2.5rem;font-weight:900;letter-spacing:.3em;background:var(--surface-soft);text-align:center;padding:1rem;border-radius:8px;margin:15px 0;color:var(--ink)}
+.daily-message{min-height:1em;color:var(--negative)!important;font-weight:750;font-size:.93rem!important}
+.daily-topline{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.daily-topline strong,.daily-result h3{font-weight:900;font-size:1.25rem}
+.daily-countdown{font-variant-numeric:tabular-nums;color:var(--muted);font-size:.9rem}
+.daily-squares{display:flex;gap:6px;margin:18px 0 12px;justify-content:center}
+.daily-square{width:clamp(32px,10vw,56px);height:clamp(32px,10vw,56px);display:grid;place-items:center;border-radius:5px;border:2px solid var(--line);font-size:1.25rem;font-weight:900;background:var(--surface-soft);color:var(--muted)}
+.daily-square.wrong{background:#a83b38;color:#fff;border-color:#a83b38}.daily-square.right{background:#45833f;color:white;border-color:#45833f}.daily-square.next{border-color:var(--accent)}
+.daily-clues{list-style:none;margin:12px 0 18px;padding:0;display:grid;gap:10px}
+.daily-clue{border:1px solid var(--line);border-radius:8px;background:var(--surface-soft);padding:12px;display:grid;grid-template-columns:32px 1fr;gap:10px;align-items:start}
+.daily-clue.current{border-color:var(--accent);background:var(--surface-tint)}
+.daily-clue .daily-clue-no{font-weight:900;display:grid;place-items:center;border-radius:5px;background:var(--card);height:32px;color:var(--ink);font-variant-numeric:tabular-nums}
+.daily-clue strong{color:var(--ink);display:block;line-height:1.4;font-size:1rem}
+.daily-clue small{font-size:.87rem;color:var(--muted);display:block;margin-top:6px}
+.daily-clue small.correct{color:var(--positive)}
+.daily-guess-form{display:grid;gap:10px;padding:14px 0 5px}
+.daily-actions{display:flex;gap:10px;flex-wrap:wrap}.daily-actions>*{flex:1;min-width:95px}
+.daily-answer{padding:16px;border-radius:9px;background:var(--surface-tint);border:1px solid var(--line);margin:16px 0;text-align:center}
+.daily-answer strong{display:block;font-size:1.15rem;margin:8px 0;line-height:1.4}
+.daily-answer a,.daily-share-link{color:var(--accent);font-weight:800;padding:8px 0;display:inline-block;text-decoration:underline}
+.daily-result h3{text-align:center;font-size:clamp(26px,5vw,43px);margin:22px 0 12px;line-height:1.08}
+.daily-result h4,.daily-stat-label{font-size:1rem;font-weight:900;text-transform:uppercase;margin:24px 0 12px;color:var(--ink);letter-spacing:.035em}
+.daily-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;text-align:center;margin-bottom:18px}
+.daily-stats strong{display:block;font-size:clamp(24px,4.2vw,40px);line-height:1.15;font-weight:800;font-variant-numeric:tabular-nums}
+.daily-stats span{display:block;color:var(--muted);font-size:.88rem;line-height:1.2;margin-top:7px;overflow-wrap:anywhere}
+.daily-records{display:flex;gap:10px;justify-content:space-around;color:var(--muted);font-size:.94rem;text-align:center;background:var(--surface-soft);border-radius:8px;padding:.9rem}
+.daily-records strong{color:var(--ink);display:block;font-size:1.3rem}
+.daily-distribution{display:grid;gap:7px;margin:12px 0 24px}
+.daily-bar-row{display:grid;grid-template-columns:20px minmax(0,1fr);gap:6px;align-items:center;font-weight:850;font-variant-numeric:tabular-nums}
+.daily-bar{min-height:26px;min-width:31px;display:flex;align-items:center;justify-content:flex-end;background:var(--surface-strong);color:var(--ink);padding:4px 8px;border-radius:3px;box-sizing:border-box}
+.daily-bar.today{background:#45833f;color:white}
+.daily-share{background:#45833f!important;color:white!important;border-color:#45833f!important;font-size:1.15rem!important;width:100%;min-height:52px!important}
+.daily-results-list{margin:8px 0 0;padding:0;list-style:none}.daily-results-list li{font-size:.95rem;border-top:1px solid var(--line);padding:7px 0;display:flex;gap:8px;align-items:center}.daily-results-list li strong{width:35px}.daily-results-list li small{margin-left:auto;color:var(--muted)}
+.daily-results-list li span{min-width:0;overflow-wrap:anywhere}
+#daily-games .daily-result-details summary{font-weight:800;cursor:pointer;color:var(--ink);padding:10px 0}
+.daily-share-preview{font-family:inherit;white-space:pre-wrap;font-size:.9rem;color:var(--muted);margin:10px 0;line-height:1.35}
+/* Keep the now eleven archive navigation entries on one desktop line. */
+@media(min-width:701px){.site-header nav a{font-size:clamp(15px,1.58cqw,24px);padding-inline:6px;flex:1 0 auto;white-space:nowrap}}
+
+/* Use the same 1520px archive viewport, content gutters, and type scale in Daily Games. */
+@media(min-width:1000px){
+ .daily-shell p,.daily-shell button,.daily-shell input,.daily-shell select,.daily-clue strong{font-size:22px}
+ .daily-shell label,.daily-clue small,.daily-countdown,.daily-stats span,.daily-records,.daily-share-preview{font-size:18px}
+ .daily-shell button,.daily-shell input,.daily-shell select{min-height:56px}
+ .daily-modal h3{font-size:32px}
+}
+
+.daily-pin-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;min-width:0;border:0;margin:0;padding:0}
+.daily-pin-options legend{font-weight:800;margin-bottom:8px;padding:0;font-size:18px;color:var(--ink)}
+.daily-pin-options label{display:flex;align-items:center;justify-content:center;position:relative;text-align:center;cursor:pointer;border:1px solid var(--line);border-radius:7px;background:var(--surface-soft);padding:13px 8px;margin:0;min-height:54px;font-size:18px;line-height:1.25}
+.daily-pin-options label:has(input:checked){color:var(--accent);background:var(--surface-tint);border-color:var(--accent)}
+.daily-pin-options input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0;margin:0}
+.daily-pin-options label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+#daily-personal{display:grid;gap:6px}#daily-personal label:not(:first-child){margin-top:6px}
+@media(max-width:700px){.daily-pin-options{grid-template-columns:1fr}.daily-pin-options label{font-size:16px}}
+
+.daily-suggestions{margin-top:6px;border:1px solid var(--line);border-radius:7px;background:var(--card);max-height:340px;overflow:auto;display:grid;gap:0;padding:4px;box-shadow:var(--shadow)}
+.daily-shell .daily-suggestions button{width:100%;font-weight:700;border:0;border-bottom:1px solid var(--line);border-radius:4px;background:var(--card);text-align:left;min-height:50px;padding:11px 14px;color:var(--ink)}
+.daily-shell .daily-suggestions button:last-child{border-bottom:0}.daily-shell .daily-suggestions button:hover,.daily-shell .daily-suggestions button[aria-selected=true]{background:var(--surface-tint);color:var(--accent)}
+.daily-no-match{padding:6px 10px}.daily-selected{color:var(--positive)!important;font-weight:750;font-size:18px!important;margin:7px 0 0!important}
+
+/* Direction and race-order proximity after an incorrect guess. Text is
+   explicit so color is never the only way to distinguish feedback. */
+.daily-feedback{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px;align-items:center}
+.daily-feedback-pill{display:inline-flex;align-items:center;gap:4px;font-size:.84rem;font-weight:800;line-height:1.25;padding:6px 9px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
+.daily-feedback-pill.temperature-hot{background:#a52d2a;border-color:#a52d2a;color:#fff}
+.daily-feedback-pill.temperature-warm{background:#99520d;border-color:#99520d;color:#fff}
+.daily-feedback-pill.temperature-cold{background:#245786;border-color:#245786;color:#fff}
+.daily-feedback-pill.comparison-closer{color:var(--positive);border-color:var(--positive)}
+.daily-feedback-pill.comparison-farther{color:var(--negative);border-color:var(--negative)}
+@media(min-width:1000px){.daily-feedback-pill{font-size:18px;padding:7px 11px}}
+.daily-push{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--line);background:var(--surface-soft);border-radius:8px;padding:12px 15px;margin:16px 0 10px;color:var(--ink)}
+.daily-push[hidden]{display:none}
+.daily-push strong{font-weight:850;font-size:1rem}
+.daily-push small{display:block;color:var(--muted);font-size:.85rem;margin-top:4px}
+.daily-push-buttons{display:flex;flex-wrap:wrap;gap:8px}
+.daily-push-buttons button[aria-pressed=true]{color:var(--accent);border-color:var(--accent);background:var(--surface-tint)}
+.daily-push .daily-push-message{flex-basis:100%;font-size:.85rem;margin:0}
+.daily-push .daily-push-message:empty{display:none}
+@media(min-width:1000px){.daily-push strong{font-size:22px}.daily-push small,.daily-push .daily-push-message{font-size:18px}}
+
+.daily-guides{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:14px 0 6px;width:100%;min-width:0}
+.daily-guide-buttons{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.daily-shell .daily-guide-buttons button{display:inline-block;cursor:pointer;border:1px solid var(--line);background:var(--surface-soft);color:var(--ink);border-radius:7px;font-weight:800;padding:10px 16px;font-size:1rem;min-height:0}
+.daily-guide-buttons button::after{content:' +';color:var(--accent)}
+.daily-guide-buttons button[aria-expanded=true]::after{content:' −'}
+.daily-guide-panel{grid-column:1/-1;width:100%;box-sizing:border-box;min-width:0;border:1px solid var(--line);border-radius:8px;padding:16px;background:var(--surface-soft)}
+.daily-guide-panel[hidden]{display:none}
+.daily-guide-panel h3{font-size:1.2rem;color:var(--ink);margin:0 0 9px}
+.daily-guide-panel li{margin:.5rem 0;line-height:1.4;color:var(--ink)}
+.daily-notification-guide h4{color:var(--ink);font-size:1.1rem;margin:16px 0 6px}
+.daily-guide-panel ol,.daily-guide-panel ul{padding-inline-start:1.6em}
+.daily-stats{grid-template-columns:repeat(5,minmax(0,1fr))}
+@media(min-width:1000px){.daily-shell .daily-guide-buttons button,.daily-guide-panel li{font-size:22px}.daily-guide-panel h3{font-size:26px}.daily-notification-guide h4{font-size:24px}}
+@media(max-width:600px){.daily-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}

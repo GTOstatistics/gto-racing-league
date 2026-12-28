@@ -3641,6 +3641,7 @@
   // Route the archive panels without changing Fantasy account state.
   const previewGroups={
     top:[['top','Home']],
+    'daily-games':[['daily-games','Daily Games']],
     standings:[['standings','Standings']],
     results:[['results','Results'],['schedule','Schedule'],['all-races','All Races']],
     'track-history':[['track-history','Track History']],
@@ -3774,7 +3775,7 @@
     for(const [key] of previewPanels)document.getElementById(key).hidden=key!==id;
     for(const el of document.querySelectorAll('#main-content>.snapshot,#main-content>.did-you-know-wrap'))el.hidden=true;
     document.querySelector('#main-content>.scoring').hidden=id!=='standings';
-    document.querySelector('#main-content>.season-picker').hidden=group==='fantasy-league'||group==='track-history'||group==='car-stats'||id==='all-races'||id==='driver-head-to-head'||id==='records'&&state.recordType==='espn';
+    document.querySelector('#main-content>.season-picker').hidden=group==='daily-games'||group==='fantasy-league'||group==='track-history'||group==='car-stats'||id==='all-races'||id==='driver-head-to-head'||id==='records'&&state.recordType==='espn';
     for(const el of previewNav.querySelectorAll('a')){
       if(el.hash==='#'+group)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');
     }
@@ -3782,6 +3783,7 @@
     previewSubnav.hidden=views.length<2;
     if(id==='driver-head-to-head'&&!driverH2HModel)renderDriverH2H();
     previewSubnav.innerHTML=views.map(([key,label])=>'<a href="#'+key+'"'+(key===id?' aria-current="page"':'')+'>'+label+'</a>').join('');
+    window.GTO_DAILY?.setActive(id==='daily-games');
   }
   function previewSave(id, replace=false){
     const url=new URL(location.href);
