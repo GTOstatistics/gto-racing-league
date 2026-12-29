@@ -18,10 +18,12 @@
   const [label,style]=temperatures[f.temperature]||['',''];const comparison={closer:'↑ Closer than last guess',farther:'↓ Farther than last guess',same:'= Same distance as last guess'}[f.comparison];
   return `<div class="daily-feedback" aria-label="Guess feedback">${direction?`<span class="daily-feedback-pill">${direction}</span>`:''}${label?`<span class="daily-feedback-pill temperature-${style}">${label}</span>`:''}${comparison?`<span class="daily-feedback-pill comparison-${esc(f.comparison)}">${comparison}</span>`:''}</div>`;
  }
- const newGuessRules=()=>((state?.day)||new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()))>='2026-12-30';
+ const easternDay=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ const newGuessRules=()=>((state?.day)||easternDay())>='2026-12-30';
+ function updateRulesAnnouncement(){const banner=document.getElementById('daily-rules-update');if(banner)banner.hidden=easternDay()<'2026-12-30';}
  function updateGuessRulesGuide(){const guide=document.querySelector('#daily-guide-play');if(!guide)return;for(const li of guide.querySelectorAll('li')){if(li.textContent.includes('Incorrect guesses reveal either')){li.innerHTML='Incorrect guesses reveal either whether the race occurred earlier or later, or how close you are:<br>'+ (newGuessRules()?'🟠 Warm: within 10 races<br>❄️ Cold: over 10 races away':'🔥 Hot: 1–3 races away<br>🟠 Warm: 4–10 races away<br>❄️ Cold: 11+ races away');break;}}}
- updateGuessRulesGuide();
- function render(){if(!active)return;updateGuessRulesGuide();window.GTO_PUSH?.setActive(!!profile);logout.hidden=!profile;if(!profile){host.innerHTML=authMarkup();return;}
+ updateGuessRulesGuide();updateRulesAnnouncement();
+ function render(){if(!active)return;updateGuessRulesGuide();updateRulesAnnouncement();window.GTO_PUSH?.setActive(!!profile);logout.hidden=!profile;if(!profile){host.innerHTML=authMarkup();return;}
  if(pin){host.innerHTML=`<div class="daily-modal"><h3>Welcome, ${esc(profile.name)}!</h3><p>This is your unique login PIN. Save it somewhere safe to use another device.</p><div class="daily-pin">${esc(pin)}</div><div class="daily-actions"><button data-action="copy-pin">Copy PIN</button><button data-action="start" class="daily-primary">Start playing</button></div><p class="daily-message" role="status"></p></div>`;return;}
  if(!state){host.innerHTML='<p>Loading Gtodle…</p>';return;}
  const daily=state.mode==='daily'||state.mode==='preview',done=state.outcome!==0,attempts=state.guesses.length;
@@ -47,7 +49,7 @@
  host.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='daily-auth'){const f=new FormData(e.target);const pinMode=f.get('pinMode')||'random4';if(loginMode==='register'&&pinMode!=='random4'&&f.get('pin')!==f.get('confirmPin')){message('Your PINs do not match.');return;}action(async()=>consume(await call(loginMode,{name:f.get('name'),pin:f.get('pin'),...(loginMode==='register'?{pinMode}:{})})));}if(e.target.id==='daily-guess'){const id=new FormData(e.target).get('guess');if(id)guess(id);}});
  host.addEventListener('click',e=>{const candidate=e.target.closest('[data-race-option]');if(candidate){selectRace(candidate.dataset.raceOption);return;}const button=e.target.closest('[data-action]');if(!button)return;const a=button.dataset.action;if(a==='auth-register'||a==='auth-login'){loginMode=a==='auth-register'?'register':'login';render();}else if(a==='start'){pin=null;render();}else if(a==='copy-pin')copy(pin).then(ok=>message(ok?'PIN copied.':'Copy the PIN manually.'));else if(a==='share')copy(shareText()).then(ok=>message(ok?'Results copied.':'Copy your result below.'));else if(a==='retry')refresh();else if(a==='skip')guess(null);else if(a==='stats'){statsVisible=!statsVisible;render();}});
  logout.addEventListener('click',()=>action(async()=>{await window.GTO_PUSH?.logout();await call('logout',{});profile=null;state=null;pin=null;loginMode='login';render();}));
- setInterval(updateCountdown,1000);
+ setInterval(()=>{updateCountdown();updateRulesAnnouncement();},1000);
  function onResume(persisted=false){if(!active||document.visibilityState==='hidden')return;const reopened=resumeTracker.resume(persisted);if(pin)return;if(reopened){refresh(previewAutoReset);return;}if(!previewAutoReset&&!busy&&['daily','preview'].includes(state?.mode))refresh();}
  document.addEventListener('visibilitychange',()=>{if(!active)return;if(document.visibilityState==='hidden')resumeTracker.markAway();else onResume();});
  window.addEventListener('pagehide',()=>{if(active)resumeTracker.markAway();});
