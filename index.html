@@ -28,7 +28,7 @@
   <link rel="manifest" href="site.webmanifest?v=gto-logo-2026" />
   <link rel="stylesheet" href="styles.css?v=gto-preview-release-57" />
   <link rel="stylesheet" href="daily-games.css?v=gtodle-public-1" />
-  <link rel="stylesheet" href="preview.css?v=gto-espn-public-1">
+  <link rel="stylesheet" href="preview.css?v=gto-history-20261229">
   <script id="gto-ios-home-screen-detection">
     (() => {
       // Safari's installed-app flag also handles launches that don't expose the CSS display mode.
@@ -66,6 +66,7 @@
           </div>
           <p id="season-summary" class="section-note" aria-live="polite"></p>
         </div>
+        <div class="archive-scope-control"><label for="archive-scope">Archive period</label><select id="archive-scope" aria-label="Filter by era, series or season"></select><small>Choose an era, series, or individual season. All seasons keeps career-wide records and the latest season standings.</small></div>
         <div id="season-tabs" class="season-tabs" role="tablist" aria-label="Choose season"></div>
       </section>
 <nav id="preview-subnav" class="section-wrap preview-subnav" aria-label="Section views" hidden></nav>
@@ -89,6 +90,12 @@
   <p class="records-update-intro">Top-five records, leaderboard moves and milestones from the latest race. Rankings use the full archive.</p>
   <ol id="records-update-list" class="records-update-grid"></ol>
 </section>
+<section class="gto-records-update gto-record-watch" aria-labelledby="record-watch-title">
+  <header class="gto-updates-header"><h2 id="record-watch-title">Record Watch</h2><p id="record-watch-race">Next scheduled race</p></header>
+  <p class="records-update-intro">Records and career milestones within reach for recently active drivers. Based on all completed GTO races; future entries and achievements are not guaranteed.</p>
+  <ul id="record-watch-list" class="records-update-grid record-watch-grid"></ul>
+</section>
+
 <section class="gto-updates" aria-labelledby="gto-updates-title">
   <header class="gto-updates-header"><h2 id="gto-updates-title">What’s new this season?</h2><p>Season 5</p></header>
   <div class="gto-update gto-update-body">
@@ -128,7 +135,7 @@
 
 
       <section id="daily-games" class="section-wrap section-block" aria-labelledby="daily-games-title" hidden>
-  <div class="daily-shell"><header class="daily-heading"><div><p class="eyebrow">GTO Daily Games</p><h2 id="daily-games-title">Gtodle</h2><p>Test your knowledge of GTO history. Guess the mystery race in six clues.</p></div><button type="button" id="daily-logout" class="daily-secondary" hidden>Log out</button></header><aside id="daily-rules-update" class="daily-guide-panel" aria-labelledby="daily-rules-update-title" hidden style="margin-top:16px"><h3 id="daily-rules-update-title">UPDATE✅</h3><ul><li><strong>Temperature feedback:</strong> Warm means within 10 races. Cold means more than 10 races away. Hot has been removed.</li><li><strong>Guess options:</strong> Car types are no longer displayed, but can still appear as hints.</li></ul></aside><div class="daily-guides"><div class="daily-guide-buttons" aria-label="Daily Games help"><button type="button" data-daily-guide="daily-guide-play" aria-controls="daily-guide-play" aria-expanded="false">How to Play</button><button type="button" data-daily-guide="daily-guide-notifications" aria-controls="daily-guide-notifications" aria-expanded="false">Notification Setup</button></div><div id="daily-guide-play" class="daily-guide-panel" hidden><h3>How to Play Gtodle 🏁</h3><p>Guess the mystery GTO race in six attempts.</p><ul><li>Use each clue to search for or select a race.</li><li>Every incorrect guess unlocks another clue. Skipping also uses an attempt.</li><li>Incorrect guesses reveal either whether the race occurred earlier or later, or how close you are:<br>🔥 Hot: 1–3 races away<br>🟠 Warm: 4–10 races away<br>❄️ Cold: 11+ races away</li><li>From your second actual incorrect guess, you'll also learn whether you're closer to, farther from, or the same distance from the correct race as your previous guess.</li><li>A new mystery race is available every night at midnight Eastern.</li><li>Play daily to build your daily streak, and guess correctly to maintain your win streak.</li></ul><p>Everyone receives the same mystery race, clues and feedback type each day. Share your results without spoiling the answer.</p></div><div id="daily-guide-notifications" class="daily-guide-panel daily-notification-guide" hidden><h3>Enable Gtodle notifications</h3><p>Get one optional reminder at 8 PM Eastern if you haven't finished the day's game. Notifications are off by default.</p><h4>iPhone / iPad</h4><ol><li>Open the GTO website in <strong>Safari</strong>.</li><li>Tap <strong>Share</strong>.</li><li>Tap <strong>View More</strong> at the bottom right of the Share menu, then select <strong>Add to Home Screen</strong>.</li><li>If shown, turn on <strong>Open as Web App</strong>, then tap <strong>Add</strong>.</li><li>Open GTO using the new icon on your Home Screen.</li><li>Go to Daily Games and log in or create a profile.</li><li>Beside “Allow push notifications?” select <strong>Yes</strong>, then tap <strong>Allow</strong> on Apple's notification prompt.</li></ol><p>If you can't enable notifications, make sure you're opening the Home Screen app rather than the Safari or ChatGPT browser. Check Settings → Notifications for GTO if permission was denied.</p><h4>Android</h4><ol><li>Open the GTO website in <strong>Google Chrome</strong>.</li><li>Go to Daily Games and log in or create a profile.</li><li>Beside “Allow push notifications?” select <strong>Yes</strong>.</li><li>Tap <strong>Allow</strong> when Chrome asks for notification permission. You don't need to install the website on your Home Screen.</li></ol><p>If the prompt doesn't appear or permission is blocked, open Chrome's menu → Settings → Site settings → Notifications and allow notifications for GTO. Also make sure Chrome notifications are enabled in your phone's settings.</p><p>To stop reminders, return to Daily Games and select <strong>No</strong>. No texts or emails are sent.</p></div></div><section id="daily-push" class="daily-push" aria-label="Daily game notifications" hidden></section><div id="daily-content" aria-live="polite"><p>Loading Gtodle…</p></div></div>
+  <div class="daily-shell"><header class="daily-heading"><div><p class="eyebrow">GTO Daily Games</p><h2 id="daily-games-title">Gtodle</h2><p>Test your knowledge of GTO history. Guess the mystery race or time trial in six clues.</p></div><button type="button" id="daily-logout" class="daily-secondary" hidden>Log out</button></header><aside id="daily-rules-update" class="daily-guide-panel" aria-labelledby="daily-rules-update-title" hidden style="margin-top:16px"><h3 id="daily-rules-update-title">UPDATE✅</h3><ul><li><strong>Temperature feedback:</strong> Warm means within 10 races. Cold means more than 10 races away. Hot has been removed.</li><li><strong>Guess options:</strong> Car types are no longer displayed, but can still appear as hints.</li></ul></aside><div class="daily-guides"><div class="daily-guide-buttons" aria-label="Daily Games help"><button type="button" data-daily-guide="daily-guide-play" aria-controls="daily-guide-play" aria-expanded="false">How to Play</button><button type="button" data-daily-guide="daily-guide-notifications" aria-controls="daily-guide-notifications" aria-expanded="false">Notification Setup</button></div><div id="daily-guide-play" class="daily-guide-panel" hidden><h3>How to Play Gtodle 🏁</h3><p>Guess the mystery GTO race or time trial in six attempts. Eligible events include Touring Series, Strictly Stock, Time Trials and numbered GTO seasons; Weekly Series is excluded from the game.</p><ul><li>Use each clue to search for or select a race.</li><li>Every incorrect guess unlocks another clue. Skipping also uses an attempt.</li><li>Incorrect guesses reveal either whether the race occurred earlier or later, or how close you are:<br>🔥 Hot: 1–3 races away<br>🟠 Warm: 4–10 races away<br>❄️ Cold: 11+ races away</li><li>From your second actual incorrect guess, you'll also learn whether you're closer to, farther from, or the same distance from the correct race as your previous guess.</li><li>A new mystery race is available every night at midnight Eastern.</li><li>Play daily to build your daily streak, and guess correctly to maintain your win streak.</li></ul><p>Everyone receives the same mystery race, clues and feedback type each day. Share your results without spoiling the answer.</p></div><div id="daily-guide-notifications" class="daily-guide-panel daily-notification-guide" hidden><h3>Enable Gtodle notifications</h3><p>Get one optional reminder at 8 PM Eastern if you haven't finished the day's game. Notifications are off by default.</p><h4>iPhone / iPad</h4><ol><li>Open the GTO website in <strong>Safari</strong>.</li><li>Tap <strong>Share</strong>.</li><li>Tap <strong>View More</strong> at the bottom right of the Share menu, then select <strong>Add to Home Screen</strong>.</li><li>If shown, turn on <strong>Open as Web App</strong>, then tap <strong>Add</strong>.</li><li>Open GTO using the new icon on your Home Screen.</li><li>Go to Daily Games and log in or create a profile.</li><li>Beside “Allow push notifications?” select <strong>Yes</strong>, then tap <strong>Allow</strong> on Apple's notification prompt.</li></ol><p>If you can't enable notifications, make sure you're opening the Home Screen app rather than the Safari or ChatGPT browser. Check Settings → Notifications for GTO if permission was denied.</p><h4>Android</h4><ol><li>Open the GTO website in <strong>Google Chrome</strong>.</li><li>Go to Daily Games and log in or create a profile.</li><li>Beside “Allow push notifications?” select <strong>Yes</strong>.</li><li>Tap <strong>Allow</strong> when Chrome asks for notification permission. You don't need to install the website on your Home Screen.</li></ol><p>If the prompt doesn't appear or permission is blocked, open Chrome's menu → Settings → Site settings → Notifications and allow notifications for GTO. Also make sure Chrome notifications are enabled in your phone's settings.</p><p>To stop reminders, return to Daily Games and select <strong>No</strong>. No texts or emails are sent.</p></div></div><section id="daily-push" class="daily-push" aria-label="Daily game notifications" hidden></section><div id="daily-content" aria-live="polite"><p>Loading Gtodle…</p></div></div>
 </section>
       <section class="section-wrap snapshot" aria-label="Season snapshot">
         <div id="stat-cards" class="stat-cards"></div>
@@ -248,6 +255,11 @@
           <p class="section-note">Every driver against every other driver, ranked by race starts.</p>
         </div>
         <div id="driver-h2h-content"></div>
+      </section>
+
+      <section id="driver-form" class="section-wrap section-block driver-form-section" aria-labelledby="driver-form-title">
+        <div class="section-heading"><div><p class="eyebrow">Recent performance</p><h2 id="driver-form-title">Driver Form</h2></div><p class="section-note">See who is in form, and compare recent race results with their previous career average.</p></div>
+        <div id="driver-form-content" aria-live="polite"></div>
       </section>
 
       <section id="teams" class="section-wrap section-block teams-section" aria-labelledby="teams-title">
@@ -372,18 +384,18 @@
       <p>Season statistics from the supplied score sheets.</p>
     </footer>
 
-<script src="data.js?v=gto-historical-finishes-20261223"></script>
-  <script src="track-leaderboards.js?v=gto-overall-1"></script>
+<script src="data.js?v=gto-history-20261229"></script>
+  <script src="track-leaderboards.js?v=gto-history-20261229"></script>
   <script src="records-update.js?v=gto-dmitri-display-1"></script>
-  <script src="questions.js?v=random-stat-1"></script>
-  <script src="espn-stats.js?v=espn-2"></script>
+  <script src="questions.js?v=gto-history-20261229"></script>
+  <script src="espn-stats.js?v=gto-history-20261229"></script>
   <script src="daily-api.js?v=gtodle-public-1"></script>
   <script src="daily-guides.js?v=gtodle-public-1"></script>
-  <script src="daily-search.js?v=gtodle-public-1"></script>
+  <script src="daily-search.js?v=gto-history-20261229"></script>
   <script src="daily-lifecycle.js?v=gtodle-public-1"></script>
   <script src="daily-push.js?v=gtodle-public-1"></script>
-  <script src="daily-games.js?v=gtodle-dec30-update"></script>
-  <script src="app.js?v=gtodle-public-1"></script>
+  <script src="daily-games.js?v=gto-history-20261229"></script>
+  <script src="app.js?v=gto-history-20261229"></script>
   <script src="table-fit.js?v=gto-fantasy-admin-layout"></script>
   <script src="fantasy.js?v=gto-fantasy-stat-repair"></script>
   </body>

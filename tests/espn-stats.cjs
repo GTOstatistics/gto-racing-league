@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict');
 const api=require('../espn-stats.js');
-global.window={};require('../data.js');require('../track-leaderboards.js');
+global.window={};require('../data.js');;window.GTO_DATA.seasons=window.GTO_DATA.seasons.filter(s=>!s.historical);require('../track-leaderboards.js');
 const track=r=>window.GTO_TRACK_STATS.trackName(r.historyTrack?{name:r.historyTrack}:r);
 const car=r=>/\(drafting\)/i.test(r.name)?'Drafting':'Other';
 const boards=api.build(window.GTO_DATA.seasons,track,car);
@@ -44,7 +44,7 @@ for(const [i,b] of boards.entries()){
  }
 }
 const board=id=>boards.find(b=>b.id===id);
-assert.deepEqual(board('fastest-back').rows.filter(r=>r.rank===1).map(r=>r.name),['Bard Wurton','David Pinkston','Gavyn Morrison','Nick Collier']);
+assert.deepEqual(board('fastest-back').rows.filter(r=>r.rank===1).map(r=>r.name),['Bard Wurton','David Pinkston','Gavyn Morrison','Nicholas Collier']);
 assert.equal(board('drafting-gains').rows.find(r=>r.name==='Peter Braxton').score,16);
 assert.equal(board('nonpodium-gains').rows.find(r=>r.name==='Zay Smitty').score,24);
 assert.equal(board('three-gains').rows.find(r=>r.name==='Bard Wurton').rank,2);
@@ -52,7 +52,7 @@ assert.equal(board('led-from-outside-top5').rows.find(r=>r.name==='Ike Klockman'
 assert.equal(board('missed-race-return').rows.find(r=>r.name==='Cross Alberti').score,4.5);
 assert.equal(board('missed-race-return').rows.find(r=>r.name==='Cross Alberti').rank,2);
 assert.equal(board('consecutive-improvement').rows.find(r=>r.name==='Jack Mckevitt').rank,1);
-assert.equal(board('fastest-no-podium').rows.find(r=>r.name==='Nick Collier').rank,3);
+assert.equal(board('fastest-no-podium').rows.find(r=>r.name==='Nicholas Collier').rank,3);
 assert.equal(board('top5-after-p8').rows.find(r=>r.name==='Cross Alberti').rank,3);
 assert.equal(board('three-place-bounce-no-win').rows.find(r=>r.name==='Colin Mckevitt').rank,1);
 for(const r of board('missed-race-return').rows)for(const {race:x} of r.matches)assert(x.order>x.prev.order+1);

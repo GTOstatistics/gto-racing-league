@@ -28,7 +28,7 @@
   ];
   function build(seasons,trackName,carClass){
     const histories=new Map();let order=0;
-    for(const s of [...seasons].sort((a,b)=>Number(a.id)-Number(b.id))){
+    for(const s of [...seasons].sort((a,b)=>(a.archiveIndex??Number(a.id))-(b.archiveIndex??Number(b.id)))){
       for(const [i,race] of s.races.entries()){
         const field=s.drivers.filter(d=>valid(d.results?.[i]?.position)).length;
         if(!field)continue;

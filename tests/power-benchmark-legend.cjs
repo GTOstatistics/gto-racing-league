@@ -1,0 +1,13 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');
+const source=fs.readFileSync('app.js','utf8');
+const start=source.indexOf('  function renderPowerRankings()'),end=source.indexOf('  function renderSeason()',start);
+const state={powerRankingsMode:'season',roundIndex:0},elements={powerRankingsContent:{}},season={name:'Weekly Series S1',races:Array(10).fill({name:'Track'})};
+const rows=[{name:'Javin Tucker',rank:3,overall:86.1,benchmarkEligible:false,starts:3,scores:{},averageRaceOverall:73.3}];
+const ctx={state,elements,getSeason:()=>season,getArchiveRounds:()=>[],getHistoricalPowerBenchmark:()=>null,getSeasonPowerRankings:()=>rows,getRacePowerRankings:()=>rows,sortPowerRankings:r=>r,powerSortHeader:m=>'<th>'+m+'</th>',escapeHtml:x=>x,getPowerScheduledRaceCount:()=>10,driverLink:n=>n,powerScore:x=>Number.isFinite(x)?x.toFixed(1):'—'};
+vm.runInNewContext(source.slice(start,end)+'\nrenderPowerRankings()',ctx);
+let html=elements.powerRankingsContent.innerHTML;
+assert.match(html,/Javin Tucker.*<sup[^>]*>†<\/sup>/);
+assert.match(html,/<\/table><\/div><p class="power-benchmark-legend"><strong>†<\/strong> Ranked normally, but fewer than 5 starts this season means this season rating cannot establish the all-time 100\.0 benchmark\. Career rankings are unaffected\./);
+rows[0].benchmarkEligible=true;vm.runInNewContext('renderPowerRankings()',ctx);assert(!elements.powerRankingsContent.innerHTML.includes('power-benchmark-legend'));
+rows[0].benchmarkEligible=false;state.powerRankingsMode='race';vm.runInNewContext('renderPowerRankings()',ctx);assert(!elements.powerRankingsContent.innerHTML.includes('power-benchmark-legend'));
+console.log('Verified visible benchmark footnote below season rankings, correct minimum, and no marker in race or eligible-only views.');

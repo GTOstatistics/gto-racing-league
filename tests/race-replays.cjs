@@ -16,11 +16,11 @@ for (const [key, ids] of Object.entries(raceReplayIds)) {
     allIds.add(id);
   }
 }
-assert.equal(allIds.size, 53);
+assert.equal(allIds.size, 112);
 const completedKeys = window.GTO_DATA.seasons.flatMap(season => season.races.flatMap((race, i) =>
   season.drivers.some(driver => driver.results[i]?.position > 0) ? [season.id + ':' + (i + 1)] : []));
-assert.equal(completedKeys.length, 51);
-assert.deepEqual(Object.keys(raceReplayIds).sort(), completedKeys.sort());
+assert.equal(completedKeys.length, 112);
+assert.deepEqual(Object.keys(raceReplayIds).sort(), completedKeys.filter(key=>!['weekly-1:2','weekly-1:3'].includes(key)).sort());
 assert.match(renderRaceReplayLinks({id:'1'}, 5), /watch\?v=yH_s_LVu18k/);
 assert.match(renderRaceReplayLinks({id:'1'}, 6), /watch\?v=5aulHtzf8es/);
 assert.match(renderRaceReplayLinks({id:'1'}, 7), /watch\?v=UHGFMNsi3lU/);
@@ -30,4 +30,4 @@ assert.match(renderRaceReplayLinks({id:'4'}, 0), /youtube\.com\/watch\?v=H1KqYlE
 assert.match(renderRaceReplayLinks({id:'4'}, 5), /Part 1.*Part 2/);
 assert.equal(renderRaceReplayLinks({id:'5'}, 1), '');
 assert.equal(renderRaceReplayLinks({id:'1'}, 10), '');
-console.log('All 51 completed races matched, 53 distinct official videos, and no placeholder links.');
+console.log('110 completed events matched, 112 distinct official videos; two Instagram-only races, and no placeholder links.');

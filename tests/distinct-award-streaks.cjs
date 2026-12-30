@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict');
 const ask=require('../questions.js');
-global.window={};require('../data.js');
+global.window={};require('../data.js');;window.GTO_DATA.seasons=window.GTO_DATA.seasons.filter(s=>!s.historical);
 let order=0;
 const rows=[];
 for(const s of window.GTO_DATA.seasons)for(const [i,race] of s.races.entries()){

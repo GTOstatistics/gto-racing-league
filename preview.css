@@ -372,6 +372,51 @@ a:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid #ffc
 /* Explicitly override generic archive table cell typography. */
 #driver-head-to-head .driver-h2h-grid :is(th,td),#driver-head-to-head .driver-h2h-grid :is(th,td)>button{font-size:var(--driver-h2h-font);line-height:1.2}
 #driver-head-to-head .driver-h2h-grid small{font-size:.78em;line-height:1.25}
+
+/* Driver form: consistent with the archive, with readable sortable stats and inline race detail. */
+.driver-form-controls{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:.75rem;margin-bottom:.6rem}
+.driver-form-controls .segmented-controls button{min-height:44px;padding:.55rem 1rem;font-size:1rem}
+.driver-form-explain{margin:.75rem 0 1rem}
+.driver-form-highlights{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem;margin-bottom:1rem}
+.driver-form-highlights article{border:1px solid var(--line);border-radius:8px;background:var(--card);padding:1rem}
+.driver-form-highlights :is(small,strong,span){display:block}
+.driver-form-highlights small{color:var(--muted);font-weight:750;text-transform:uppercase;font-size:.85rem}
+.driver-form-highlights strong{color:var(--ink);font-size:1.4rem;margin:.35rem 0}
+.driver-form-highlights span{font-weight:650}
+.driver-form-shell{overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+#driver-form .driver-form-table{width:100%;min-width:660px;table-layout:auto;font-variant-numeric:tabular-nums}
+#driver-form .driver-form-table :is(th,td){white-space:normal;text-align:center;padding:.7rem .4rem;font-size:1rem}
+#driver-form .driver-form-table thead th{font-size:.8rem;color:var(--muted);background:var(--surface-strong)}
+#driver-form .driver-form-table th[scope=row]{text-align:left;min-width:130px;position:sticky;left:0;z-index:1;background:var(--card)}
+#driver-form .driver-form-table th[scope=row] button{color:var(--ink);font-size:inherit;font-weight:750;text-align:left;white-space:normal}
+#driver-form .driver-form-table td small{display:block;color:var(--muted);font-size:.75em;margin-top:.15em}
+#driver-form .sort-button{font-size:inherit;white-space:normal}
+.form-positive{color:var(--positive)!important}.form-negative{color:var(--negative)!important}.form-neutral{color:var(--muted)}
+#driver-form .form-average-button{display:inline-flex;align-items:center;justify-content:center;gap:.32em;min-height:44px;border:0;border-radius:4px;background:transparent;padding:.22em .3em;color:var(--accent);font:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:.16em}
+#driver-form .form-average-button[aria-expanded=true]{background:var(--surface-tint);outline:1px solid var(--accent)}
+#driver-form .form-average-button span{font-size:.8em;text-decoration:none}
+#driver-form .form-detail-row td{text-align:left;background:var(--surface-soft);padding:1rem}
+.form-detail-row ul{list-style:none;margin:.6rem 0 0;padding:0}
+.form-detail-row li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.5rem;border-top:1px solid var(--line);padding:.55rem 0}
+@media(max-width:700px){.driver-form-highlights{grid-template-columns:1fr}.driver-form-controls .segmented-controls{width:100%;display:flex}.driver-form-controls .segmented-controls button{flex:1;padding-inline:.4rem}}
+@media(pointer:coarse) and (min-width:1000px){#driver-form .driver-form-table :is(th,td){font-size:1.65rem}#driver-form .driver-form-table thead th{font-size:1.2rem}#driver-form .driver-form-table th[scope=row]{min-width:200px}.driver-form-controls .segmented-controls button{font-size:1.65rem;min-height:66px}.driver-form-controls .section-note,.driver-form-explain{font-size:1.45rem}.driver-form-highlights strong{font-size:2rem}.driver-form-highlights :is(small,span){font-size:1.4rem}#driver-form .form-average-button{min-height:56px}}
+
+
+/* Record Watch: same responsive card layout and theme as Records Update. */
+.gto-record-watch .gto-updates-header{align-items:center}
+.record-watch-schedule{color:var(--accent);text-decoration:underline;font-weight:700}
+.record-watch-card-top{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
+.record-watch-card-top .eyebrow{margin:0;color:var(--accent)}
+.record-watch-gap{font-size:.73rem;font-weight:800;border:1px solid var(--line);border-radius:4px;padding:.25rem .4rem;color:var(--ink);background:var(--card)}
+.record-watch-progress{margin-top:auto;margin-bottom:.75rem}
+.record-watch-progress div{color:var(--muted);font-variant-numeric:tabular-nums;font-size:.9rem}
+.record-watch-progress strong{color:var(--ink);font-size:1.2rem}
+.record-watch-progress progress{display:block;width:100%;height:.55rem;margin:.3rem 0;accent-color:var(--accent-solid);background:var(--card);border:0;border-radius:5px;overflow:hidden}
+.record-watch-progress progress::-webkit-progress-bar{background:var(--card);border-radius:5px}
+.record-watch-progress progress::-webkit-progress-value{background:var(--accent-solid);border-radius:5px}
+.record-watch-progress progress::-moz-progress-bar{background:var(--accent-solid);border-radius:5px}
+.record-watch-driver{align-self:flex-start;padding:0!important;font-size:.875rem!important;color:var(--accent);text-decoration:underline}
+
 /* Use the entire header row for larger, unbroken navigation labels. */
 .site-header {
   container-type: inline-size;
@@ -417,3 +462,13 @@ a:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid #ffc
 .espn-detail li small{display:block;color:var(--muted);font-size:.82em;margin-top:4px}
 .espn-detail li strong{white-space:nowrap;color:var(--ink)}
 @media(max-width:700px) and (pointer:fine){.espn-header>p{max-width:100%;text-align:left}.espn-header{display:grid}.espn-table :is(th,td){font-size:14px;padding:8px 4px}}
+
+.archive-scope-control{display:flex;align-items:center;gap:.65rem;flex-wrap:wrap;margin:.5rem 0 .85rem}
+.archive-scope-control label{font-weight:700;font-size:1rem}
+.archive-scope-control select{font:inherit;padding:.65rem .85rem;min-width:min(100%,16rem);max-width:100%;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:.5rem}
+.archive-scope-control small{font-size:.8rem;opacity:.8;flex-basis:100%}
+@media(max-width:600px){.archive-scope-control select{width:100%}.archive-scope-control label{font-size:.95rem}}
+
+/* Visible season power rankings footnote; kept outside the scrollable table. */
+.power-benchmark-legend{margin:12px 0 0;font-size:0.875rem;line-height:1.5;color:inherit}
+.power-benchmark-legend strong{font-size:1rem;margin-right:0.25rem}

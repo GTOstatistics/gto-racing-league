@@ -2,12 +2,13 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const app = fs.readFileSync(require.resolve('../app.js'), 'utf8');
 global.window={};
-require('../data.js');
+require('../data.js');;window.GTO_DATA.seasons=window.GTO_DATA.seasons.filter(s=>!s.historical);
 const {seasons} = window.GTO_DATA;
 const begin = app.indexOf('  function positionRecordItems');
 const end = app.indexOf('  function renderPositionMatrix', begin);
 const records = Function(`
   const number = new Intl.NumberFormat('en-US');
+  const seasons=window.GTO_DATA.seasons;
   const getScheduleRounds = season => season.races.map((race,index) => ({race,index}));
   const trackHistoryName = race => race.name;
   const enhResultHasFinish = entry => Number(entry.position) > 0;

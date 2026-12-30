@@ -85,7 +85,7 @@ function raceTerms(data,source){
  const ts=uniq(data.map(d=>d.track)).filter(x=>prefix==='Kyoto'?['Miyabi','Yamagiwa'].includes(x):x.startsWith(prefix))
  if(ts.length)put(alias,'track',ts)
  }
- for(const car of uniq(data.map(d=>d.car))){
+ for(const car of uniq(data.map(d=>d.car).filter(Boolean))){
  for(const name of [car,...(carNames[car]||[])])put(name,'car',[car],true)
  }
  for(let i=1;i<=4;i++)for(const prefix of ['gr','group','grp','gt','g']){
@@ -308,6 +308,10 @@ function ask(data,raw,override={}){
  const notes=[],filters=[]
  const add=(title,fn,subject=false)=>filters.push({title,fn,subject})
  const latest=Math.max(...data.map(d=>d.year))
+ // Match historical periods before interpreting a numeric season or driver name.
+ const historyText=clean(raw);
+ const historicalPeriod=[[/\bstone age\b/,'Stone age',d=>d.era==='stone'],[/\bgolden era\b/,'Golden era',d=>d.era==='golden'],[/\bweekly (?:series )?(?:season |s)?([12])\b/,'Weekly season',d=>d.seasonId==='weekly-'+historyText.match(/\bweekly (?:series )?(?:season |s)?([12])\b/)?.[1]],[/\btouring (?:series )?(?:season |s)?([12])\b/,'Touring season',d=>d.seasonId==='touring-'+historyText.match(/\btouring (?:series )?(?:season |s)?([12])\b/)?.[1]],[/\bweekly (?:series)?\b/,'Weekly Series',d=>d.series==='weekly'],[/\btouring (?:series)?\b/,'Touring Series',d=>d.series==='touring'],[/\bstrictly stock\b/,'Strictly Stock',d=>d.series==='strictly-stock'],[/\btime trials?\b/,'Time Trials',d=>d.series==='time-trials']].find(([pattern])=>pattern.test(historyText));
+ if(historicalPeriod){add(historicalPeriod[1],historicalPeriod[2]);raw=raw.replace(new RegExp(historicalPeriod[0].source,'i'),' ');}
  let {text,found,excluded}=raceTerms(data,clean(raw.slice(0,1000).replace(/[’‘]/g,"'")))
  for(const [from,to] of Object.entries(synonyms))text=text.replaceAll(' '+from+' ',' '+to+' ')
  text=text.replace(/\b(?:time spent|spent (?:the )?(?:most )?time|time) (?:out |up )?(?:in )?front\b/g,'laps led').replace(/\b(?:from the back|from last place|from dead last)\b/g,'from last').replace(/\b(?:pole to win|pole conversion)\b/g,'wins from pole').replace(/\b(?:sucks?|sucked|trash|losers?|garbage|slowest)\b/g,'worst average finish').replace(/\b(?:goat|king|dominates?|dominant|owns?|unstoppable|cooks?|beast)\b/g,'most wins').replace(/\b(?:p|position) *(\d+) (?:on the grid|grid slot|on grid)\b/g,'start p$1').replace(/\b(?:lpas|lapz|lasp)\b/g,'laps').replace(/\b(?:leeds?|leed|ledd|leeding)\b/g,'led').replace(/\b(?:quali|qualify|qualified|qualifying|starting|start|grid|started) *p?(\d+)\b/g,'start p$1').replace(/\b(?:from|start) (?:the )?(?:rear|back)\b/g,'from last')

@@ -1,0 +1,35 @@
+const assert=require('node:assert/strict'),fs=require('fs');
+global.window={};require('../data.js');require('../track-leaderboards.js');
+const {seasons}=window.GTO_DATA;
+const completed=seasons.flatMap(season=>season.races.flatMap((race,index)=>season.drivers.some(d=>d.results[index]?.position>0)?[{season,race,index}]:[]));
+const results=completed.flatMap(({season,race,index})=>season.drivers.flatMap(d=>d.results[index]?.position>0?[{...d.results[index],name:d.name,season,race}]:[]));
+assert.equal(completed.length,112);
+assert.equal(results.length,1022);
+assert.equal(completed.filter(r=>r.race.eventType!=='time-trial').length,101);
+assert.equal(completed.reduce((n,{race})=>n+Number(race.label.match(/\((\d+)\s+Laps\)/i)?.[1]||0),0),3190);
+assert.equal(completed.filter(r=>r.season.era==='stone').length,50);
+assert.equal(completed.filter(r=>r.season.era==='golden').length,62);
+assert.equal(completed.filter(r=>r.season.series==='weekly').length,20);
+assert.equal(completed.filter(r=>r.season.series==='touring').length,20);
+const tt=results.filter(r=>r.race.eventType==='time-trial');
+assert.equal(tt.length,97);assert.equal(tt.filter(r=>r.position===1).length,11);
+assert(tt.every(r=>r.qualifyingPosition===null&&r.lapsLed===null&&r.points===0&&!r.pole&&r.fastestLap===null&&r.race.carClass===null&&!r.race.restrictions));
+const ancient=results.filter(r=>r.season.era==='stone');
+assert(ancient.every(r=>r.points===80-5*r.position&&r.season.noBonus));
+for(const {season,race,index} of completed.filter(r=>r.season.historical)){
+ const entries=season.drivers.map(d=>d.results[index]).filter(r=>r.position>0);
+ assert.deepEqual(entries.map(r=>r.position).sort((a,b)=>a-b),Array.from({length:entries.length},(_,i)=>i+1));
+ if(race.eventType!=='time-trial')assert.deepEqual(entries.map(r=>r.qualifyingPosition).sort((a,b)=>a-b),Array.from({length:entries.length},(_,i)=>i+1));
+}
+let nick=results.filter(r=>r.name==='Nicholas Collier');assert.equal(nick.length,36);assert.equal(nick.filter(r=>r.position===1).length,2);assert.equal(nick.filter(r=>r.position<=3).length,9);
+assert.equal((nick.reduce((n,r)=>n+r.position,0)/nick.length).toFixed(2),'6.64');
+const quali=nick.filter(r=>r.qualifyingPosition);assert.equal(quali.length,34);assert.equal((quali.reduce((n,r)=>n+r.qualifyingPosition,0)/quali.length).toFixed(2),'6.21');
+for(const [seasonId,index,name] of [['strictly-stock-1',2,'Blaken Paub'],['strictly-stock-1',5,'Javin Tucker']])assert.equal(seasons.find(s=>s.id===seasonId).drivers.find(d=>d.name===name).results[index].position,9);
+const missing=completed.filter(r=>r.race.eventType!=='time-trial'&&r.race.lapDataKnown===false);assert.deepEqual(missing.map(r=>r.season.id+':'+(r.index+1)),['weekly-1:2','weekly-1:3']);
+const source=fs.readFileSync('app.js','utf8');
+const build=Function(source.slice(source.indexOf('  function buildDriverH2H('),source.indexOf('  // Full-field driver matrix.'))+'return buildDriverH2H;')();
+for(const [scope,count] of [['stone',331],['golden',691],['weekly',126],['touring',123],['time-trials',97]])assert.equal(build(seasons,s=>s.races.map((race,index)=>({race,index})),scope,'race').drivers.reduce((n,d)=>n+d.starts,0),count);
+const archive=window.GTO_TRACK_STATS.build(seasons,r=>Number(r.label.match(/\((\d+)\s+Laps\)/i)?.[1]||0));
+assert.equal(archive.trackRows.reduce((n,r)=>n+r.races,0),112);
+assert.equal(archive.trackRows.reduce((n,r)=>n+(r.laps||0),0),3190);
+console.log('Historical archive: 112 events, 1,022 starts, 3,190 race laps; scopes, time trial exclusions, no-bonus scoring, Collier merge and P9 corrections verified.');

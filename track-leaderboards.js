@@ -6,7 +6,7 @@
   const excludesFastestLap = track => noFastestLap.has(track.toLowerCase().replace(/[^a-z0-9]+/g, ''));
 
   function trackName(race) {
-    const title = String(race?.name || 'Unknown track').trim();
+    const title = String(race?.historyTrack || race?.name || 'Unknown track').trim();
     const raw = title.replace(/\s*\([^)]+\)\s*$/, '').trim();
     const key = raw.toLowerCase().replace(/[^a-z0-9]+/g, '');
     if (['lemans','houratlemans','houroflemans'].includes(key)) return 'Le Mans';
@@ -31,7 +31,7 @@
         const name = trackName(race), laps = raceLaps(race);
         if (!byTrack.has(name)) byTrack.set(name, {name, rounds:[], totalLaps:0, recordedLapRounds:0, fieldSizes:[], driverEntries:new Map()});
         const track = byTrack.get(name);
-        track.rounds.push({ season, seasonIndex, race, roundIndex });
+        track.rounds.push({ season, seasonIndex:season.archiveIndex??seasonIndex, race, roundIndex });
         track.fieldSizes.push(field);
         if (positive(laps)) { track.totalLaps += laps; track.recordedLapRounds++; }
         for (const {name:driver, result} of entries) {
@@ -46,7 +46,7 @@
     const trackRows = [...byTrack.values()].map(track => {
       const mostWins = Math.max(0,...track.driverEntries.values());
       const winLeaders = [...track.driverEntries].filter(([,wins])=>wins===mostWins).map(([driver])=>driver).sort((a,b)=>a.localeCompare(b));
-      return {name:track.name, races:track.rounds.length, rounds:track.rounds,
+      return {name:track.name, races:track.rounds.length, raceCount:track.rounds.filter(r=>r.race.eventType!=='time-trial').length, trialCount:track.rounds.filter(r=>r.race.eventType==='time-trial').length, rounds:track.rounds,
         laps:track.recordedLapRounds ? track.totalLaps : null,
         recordedLapRounds:track.recordedLapRounds, field:mean(track.fieldSizes), mostWins, winLeaders};
     });

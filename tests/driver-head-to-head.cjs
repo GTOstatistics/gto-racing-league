@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-global.window={};require('../data.js');
+global.window={};require('../data.js');;window.GTO_DATA.seasons=window.GTO_DATA.seasons.filter(s=>!s.historical);
 const seasons=window.GTO_DATA.seasons;
 const source=fs.readFileSync(require.resolve('../app.js'),'utf8');
 const build=Function(source.slice(source.indexOf('  function buildDriverH2H('),source.indexOf('  // Full-field driver matrix.'))+'return buildDriverH2H;')();

@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 global.window = {};
-require('../data.js');
+require('../data.js');;window.GTO_DATA.seasons=window.GTO_DATA.seasons.filter(s=>!s.historical);
 require('../track-leaderboards.js');
 const app = fs.readFileSync(require.resolve('../app.js'), 'utf8');
 const between = (a,b) => app.slice(app.indexOf(a),app.indexOf(b,app.indexOf(a)+1));
