@@ -15,7 +15,7 @@ const report=build(seasons,archive,schedule,label);
 assert.equal(report.next.seasonId,'5');assert.equal(report.next.round,2);assert.match(report.next.race,/Colorado Springs/);
 assert(report.items.length>=5&&report.items.length<=6);
 assert(report.items.some(i=>i.name==='Javin Tucker'&&i.metric==='streak'&&i.current===5&&i.target===6&&i.type==='Record extension'));
-assert(report.items.some(i=>i.type==='Record chase'&&i.name==='David Pinkston'&&i.metric==='fastest'&&i.current===11&&i.target===13));
+assert(report.items.some(i=>i.type==='Record chase'&&i.name==='David Pinkston'&&i.metric==='fastest'&&i.current===11&&i.target===12));
 for(const i of report.items){assert(i.target>i.current);assert.equal(i.gap,i.target-i.current);assert(i.title.includes(i.driver));}
 const all=build(seasons,archive,schedule,label,100);
 assert(all.items.some(i=>i.name==='Rashad Metze'&&i.metric==='poles'&&i.current===5&&i.target===6&&i.place===3));

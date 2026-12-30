@@ -262,7 +262,7 @@
       '<button type="button" data-standings-mode="full" aria-pressed="' + (!applyingDrops) + '">Full standings</button>' +
       '<button type="button" data-standings-mode="drops" aria-pressed="' + applyingDrops + '">Standings with points drops</button>' +
       '</div><p class="standings-view-note">' + escapeHtml(season.name) + ' uses ' + drops + ' point drop' + (drops === 1 ? '' : 's') + ': each driver\'s ' + (drops === 1 ? 'lowest-scoring round is' : drops + ' lowest-scoring rounds are') + ' excluded from championship points. A missed race counts as a lowest-scoring round. The dropped round\'s finish, pole, fastest lap, and laps-led statistics still remain in the archive.</p>' +
-      '<p class="standings-bonus-note">Championship bonus points: +1 for fastest lap, +1 for pole position, and +4 more when the pole winner elects to invert the field (+5 total for pole and inversion). Invert points began in Season 4 and apply only when that option is chosen.</p>';
+      '<p class="standings-bonus-note">Championship bonus points: +1 for a recorded fastest lap, +1 for pole position, and +4 more when the pole winner elects to invert the field (+5 total for pole and inversion). Invert points began in Season 4 and apply only when that option is chosen.</p>';
   }
   function renderOverview(standings) {
     const sourceSeason = getSeason(); const season = { ...sourceSeason, races: getScheduleRounds(sourceSeason).map(({ race }) => race) }; const leader = standings[0];
@@ -2035,7 +2035,7 @@
       const laps = getRoundLaps(race);
       return '<article class="track-race-result"><header><p class="eyebrow">' + escapeHtml(season.name) +
         (trial?' · Event ':' · Round ') + (roundIndex + 1) + (laps ? ' · ' + laps + ' laps' : '') + '</p><h4>' + escapeHtml(race.name) +
-        '</h4>' + (race.eventName?'<p>'+escapeHtml(race.eventName)+' · '+escapeHtml(race.date||'')+'</p>':'') + renderRaceReplayLinks(season, roundIndex) + '</header><div class="mini-table-shell"><table class="profile-table" aria-label="' + escapeHtml(title) +
+        '</h4>' + (race.eventName?'<p>'+escapeHtml(race.eventName)+' · '+escapeHtml(race.date||'')+'</p>':'') + renderRaceReplayLinks(season, roundIndex) + (!trial && race.fastestLapKnown===false ? '<p class="round-result-note">Fastest lap: Not tracked</p>' : '') + '</header><div class="mini-table-shell"><table class="profile-table" aria-label="' + escapeHtml(title) +
         '"><thead><tr>' + headers.map(inlineRaceSortHeader).join('') +
         '</tr></thead><tbody>' + rows + '</tbody></table></div></article>';
     }).join('') || '<p>No races recorded for this season at this track.</p>';
@@ -2625,7 +2625,7 @@
       return '<small class="result-indicators">' + label + ': ' + escapeHtml(value ?? '—') + '</small>';
     };
     const cards = rows.map((entry) => '<div class="result-row"><span class="result-position">' + position(entry.result.position) + '</span><div class="result-name">' + driverLink(entry.name, 'result-driver-link') + '<span class="result-indicators">' + indicators(entry) + '</span>' + timing(entry.result) + '</div><span class="result-qualifying">' + position(entry.result.qualifyingPosition) + '<small>Qualifying</small></span><span class="result-laps-led">' + (entry.result.lapsLed || '—') + '<span>Laps led</span></span><span class="result-points">' + (entry.dotdOnly ? '0' : (entry.result.points ?? '—')) + '<span>Points</span></span><span class="result-power-ranking">' + (entry.dotdOnly ? '—' : powerScore(powerByDriver.get(entry.name)?.overall)) + '<span>Power</span></span></div>').join('');
-    elements.roundResults.innerHTML = '<div class="round-results-header"><div><p class="round-label">' + escapeHtml(sourceSeason.name) + ' — Round ' + (state.roundIndex + 1) + ' · ' + escapeHtml(round.race.label || 'Race details unavailable') + '</p><h3>' + escapeHtml(round.race.name || 'TBC') + '</h3>' + renderRaceReplayLinks(sourceSeason, round.index) + '</div><p>' + classifiedRows.length + ' driver result' + (classifiedRows.length === 1 ? '' : 's') + '</p></div>' + sortControls + '<div class="results-list">' + (cards || '<p class="no-results">No classified result recorded.</p>') + '</div>' + renderTeamRoundResults(sourceSeason, round);
+    elements.roundResults.innerHTML = '<div class="round-results-header"><div><p class="round-label">' + escapeHtml(sourceSeason.name) + ' — Round ' + (state.roundIndex + 1) + ' · ' + escapeHtml(round.race.label || 'Race details unavailable') + '</p><h3>' + escapeHtml(round.race.name || 'TBC') + '</h3>' + renderRaceReplayLinks(sourceSeason, round.index) + '</div><p>' + classifiedRows.length + ' driver result' + (classifiedRows.length === 1 ? '' : 's') + '</p></div>' + (round.race.fastestLapKnown===false ? '<p class="round-result-note">Fastest lap: Not tracked</p>' : '') + sortControls + '<div class="results-list">' + (cards || '<p class="no-results">No classified result recorded.</p>') + '</div>' + renderTeamRoundResults(sourceSeason, round);
   }
   function enhExtraTable(scope, title, note, columns, rows, limit) {
     if (scope === 'allRaceMoves' || scope === 'winnerStartDistribution') return '';
@@ -2724,7 +2724,8 @@
     const wins = completed.length ? completed.filter((entry) => entry.position === 1).length / completed.length : 0;
     const podiums = completed.length ? completed.filter((entry) => entry.position <= 3).length / completed.length : 0;
     const topFive = completed.length ? completed.filter((entry) => entry.position <= 5).length / completed.length : 0;
-    const fastestLaps = completed.length ? completed.filter((entry) => entry.fastestLap).length / completed.length : 0;
+    const fastestLapEntries = completed.filter(entry => entry.race.fastestLapKnown !== false && typeof entry.fastestLap === 'boolean');
+    const fastestLaps = fastestLapEntries.length ? fastestLapEntries.filter(entry => entry.fastestLap).length / fastestLapEntries.length : null;
     const consistency = finishes.length > 1 ? 1 / (1 + (powerStandardDeviation(finishes) || 0)) : 0.5;
     return {
       starts: completed.length,
@@ -2746,14 +2747,17 @@
   }
   // Career and recent form are broad performance ratings. Event-specific ratings below
   // deliberately use their own formulas so track and category specialists retain credit.
+  function predictionWithFastestLap(otherScore, rate, weight) {
+    return rate === null ? otherScore / (1 - weight) : otherScore + rate * weight;
+  }
   function predictionComposite(bundle) {
-    return bundle.finish * 0.26 + bundle.qualifying * 0.14 + bundle.wins * 0.12 + bundle.podiums * 0.10 + bundle.topFive * 0.07 + bundle.lapsLed * 0.10 + bundle.fastestLaps * 0.06 + bundle.movement * 0.08 + bundle.consistency * 0.07;
+    return predictionWithFastestLap(bundle.finish * 0.26 + bundle.qualifying * 0.14 + bundle.wins * 0.12 + bundle.podiums * 0.10 + bundle.topFive * 0.07 + bundle.lapsLed * 0.10 + bundle.movement * 0.08 + bundle.consistency * 0.07, bundle.fastestLaps, 0.06);
   }
   function predictionTrackScore(bundle) {
-    return bundle.finish * 0.40 + bundle.qualifying * 0.20 + bundle.wins * 0.15 + bundle.podiums * 0.10 + bundle.lapsLed * 0.10 + bundle.fastestLaps * 0.05;
+    return predictionWithFastestLap(bundle.finish * 0.40 + bundle.qualifying * 0.20 + bundle.wins * 0.15 + bundle.podiums * 0.10 + bundle.lapsLed * 0.10, bundle.fastestLaps, 0.05);
   }
   function predictionCarTypeScore(bundle) {
-    return bundle.finish * 0.45 + bundle.qualifying * 0.20 + bundle.wins * 0.15 + bundle.podiums * 0.10 + bundle.lapsLed * 0.05 + bundle.fastestLaps * 0.05;
+    return predictionWithFastestLap(bundle.finish * 0.45 + bundle.qualifying * 0.20 + bundle.wins * 0.15 + bundle.podiums * 0.10 + bundle.lapsLed * 0.05, bundle.fastestLaps, 0.05);
   }
   function predictionTwoWayFallbackWeights(starts) {
     if (starts >= 4) return { exact: 1, fallback: 0, recent: 0, career: 0 };
@@ -2829,8 +2833,16 @@
     const score = exact.score * weights.exact + fallback.score * weights.fallback + recentScore * weights.recent + careerScore * weights.career + 0.5 * weights.neutral;
     return { bundle: exact.bundle, starts: exact.starts, rawScore: exact.score, fallback, recent, all, score, sourceWeights: weights };
   }
+  function predictionAvailableRate(inputs) {
+    const available = inputs.filter(([value,weight]) => Number.isFinite(value) && weight > 0);
+    const totalWeight = available.reduce((sum,[,weight]) => sum + weight,0);
+    return totalWeight ? available.reduce((sum,[value,weight]) => sum + value*weight,0)/totalWeight : null;
+  }
   function predictionContextMetric(context, key) {
     const weights = context.sourceWeights;
+    if (key === 'fastestLaps') {
+      return predictionAvailableRate([[context.bundle[key],weights.exact],[context.fallback.bundle[key],weights.fallback],[context.recent[key],weights.recent],[context.all[key],weights.career]]);
+    }
     return context.bundle[key] * weights.exact + context.fallback.bundle[key] * weights.fallback + context.recent[key] * weights.recent + context.all[key] * weights.career + 0.5 * weights.neutral;
   }
   function predictionDriverRating(name, race, season, includeCurrentSeason = true) {
@@ -2852,7 +2864,9 @@
     const carType = predictionContextRating(exactCarType, carTypeFallback, recent, all, career);
     const rating = (track.score * 0.40 + carType.score * 0.40 + recentScore * 0.10 + career * 0.10) * 100;
     const qualifyingSkill = predictionContextMetric(track, 'qualifying') * 0.40 + predictionContextMetric(carType, 'qualifying') * 0.40 + recent.qualifying * 0.10 + all.qualifying * 0.10;
-    const fastestLapSkill = (predictionContextMetric(track, 'fastestLaps') * 0.40 + predictionContextMetric(carType, 'fastestLaps') * 0.40 + recent.fastestLaps * 0.10 + all.fastestLaps * 0.10) * 0.72 + (predictionContextMetric(track, 'lapsLed') * 0.40 + predictionContextMetric(carType, 'lapsLed') * 0.40 + recent.lapsLed * 0.10 + all.lapsLed * 0.10) * 0.28;
+    const fastestRate = predictionAvailableRate([[predictionContextMetric(track, 'fastestLaps'),0.40],[predictionContextMetric(carType, 'fastestLaps'),0.40],[recent.fastestLaps,0.10],[all.fastestLaps,0.10]]);
+    const ledRate = predictionContextMetric(track, 'lapsLed') * 0.40 + predictionContextMetric(carType, 'lapsLed') * 0.40 + recent.lapsLed * 0.10 + all.lapsLed * 0.10;
+    const fastestLapSkill = fastestRate === null ? ledRate : fastestRate * 0.72 + ledRate * 0.28;
     return {
       name,
       rating: predictionClamp(rating, 0, 100),
