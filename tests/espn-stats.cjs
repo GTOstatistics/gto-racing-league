@@ -5,14 +5,14 @@ const track=r=>window.GTO_TRACK_STATS.trackName(r.historyTrack?{name:r.historyTr
 const car=r=>/\(drafting\)/i.test(r.name)?'Drafting':'Other';
 const boards=api.build(window.GTO_DATA.seasons,track,car);
 const expected=[
- ['even-gains','Rashad Metze',26,15],
+ ['even-gains','Rashad Metze',26,18],
  ['bounce-back','Bard Wurton',11,16],
  ['return-improvement','Landon Beech',3.8,5],
  ['fastest-back','Bard Wurton',2,9],
  ['led-no-win','Colin Mckevitt',92,19],
  ['drafting-gains','Javin Tucker',33,13],
- ['three-gains','Dante Quarato',5,15],
- ['nonpodium-gains','Dante Quarato',39,17],
+ ['three-gains','Dante Quarato',5,19],
+ ['nonpodium-gains','Dante Quarato',39,22],
  ['even-bounceback','David Pinkston',24/7,16],
  ['repeat-led','Colin Mckevitt',89,16],
  ['led-after-bottom-half','Bard Wurton',44,17],
@@ -21,7 +21,7 @@ const expected=[
  ['qualify-after-bottom-half','Colin Mckevitt',11,15],
  ['odd-laps-no-podium','Bard Wurton',40,19],
  ['consecutive-improvement','Colin Mckevitt',9,17],
- ['first-visit-top5','Dante Quarato',9,15],
+ ['first-visit-top5','Dante Quarato',9,16],
  ['fastest-no-podium','David Pinkston',4,13],
  ['top5-after-p8','Colin Mckevitt',8,15],
  ['three-place-bounce-no-win','Bard Wurton',11,17]

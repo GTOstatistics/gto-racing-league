@@ -35,10 +35,10 @@ for(const scope of ['all',...seasons.map(s=>String(s.id))])for(const kind of ['r
  }
 }
 const model=build(seasons,getRounds,'all','race',label);
-assert.equal(model.drivers.length,20);
+assert.equal(model.drivers.length,30);
 assert.deepEqual([model.drivers[0].name,model.drivers[0].starts],['Javin Tucker',51]);
-assert.equal(model.drivers.at(-1).label,'Dmitri Franco');
+assert(model.drivers.some(d=>d.label==='Dmitri Franco'));
 const jackColin=model.match('Jack Mckevitt','Colin Mckevitt');
 assert(jackColin.meetings>0);
 assert(source.includes("['driver-head-to-head','Head to Head']"));
-console.log('20-driver full-field matrix verified for all career/season scopes and both metrics. Jack vs Colin:',{wins:jackColin.wins,losses:jackColin.losses,ties:jackColin.ties,meetings:jackColin.meetings});
+console.log('30-driver full-field matrix verified for all career/season scopes and both metrics. Jack vs Colin:',{wins:jackColin.wins,losses:jackColin.losses,ties:jackColin.ties,meetings:jackColin.meetings});

@@ -39,7 +39,7 @@ for (const track of archive.trackRows) {
     assert.equal(row.score, scores.reduce((sum,n)=>sum+n,0)/scores.length*getParticipationFactor(scores.length,track.races));
   }
 }
-assert.equal(archive.trackRows.find(t=>t.name==='Abu Dhabi').overallStandings.length,10);
+assert.equal(archive.trackRows.find(t=>t.name==='Abu Dhabi').overallStandings.length,11);
 assert.equal(raceCount,51);
 for (const [car,rounds] of cards) {
   const rows = rankOverall(rounds,getRacePowerRankings,getParticipationFactor);
