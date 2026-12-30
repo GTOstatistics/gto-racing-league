@@ -133,4 +133,9 @@ window.GTO_DATA.seasons.forEach((season,index)=>{season.archiveIndex=index;if(se
   add(4,13,"Jspeed01",10,10,0);
   // Confirmed S1 R10 Blue Moon lap correction.
   for (const name of ["Javin Tucker","Colin Mckevitt"]) getSeason(1).drivers.find(d => d.name === name).results[9].lapsLed = 12;
+  // Gavyn confirmed the five remaining unallocated numbered-season laps.
+  for (const [id, round, name, laps] of [[1,8,"Matt Puleo",1],[1,8,"Dante Quarato",12],[1,8,"Dom Canthold",0],[1,9,"Dom Canthold",2],[1,9,"Matt Puleo",0],[3,11,"Austin",12],[3,11,"Issac Newton",0]]) {
+    getSeason(id).drivers.find(d => d.name === name).results[round-1].lapsLed = laps;
+  }
+
 })();
