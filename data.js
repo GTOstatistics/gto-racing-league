@@ -131,4 +131,6 @@ window.GTO_DATA.seasons.forEach((season,index)=>{season.archiveIndex=index;if(se
   qualify(4,11,"Gavyn Morrison",null);
   add(4,11,"Drifting Derpy",8,12,0);
   add(4,13,"Jspeed01",10,10,0);
+  // Confirmed S1 R10 Blue Moon lap correction.
+  for (const name of ["Javin Tucker","Colin Mckevitt"]) getSeason(1).drivers.find(d => d.name === name).results[9].lapsLed = 12;
 })();

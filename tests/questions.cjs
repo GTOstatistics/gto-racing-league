@@ -49,7 +49,7 @@ const otherCars=d=>d.category!=='One-off'
 for(const q of ["Most laps led in cars that aren’t one offs",'laps led excluding one-offs','most laps led in non-oneoffs','laps led in everything except one offs']){
  const a=check(q,otherCars)
  assert.equal(a.key,'led')
- assert.equal(a.list[0].score,153)
+ assert.equal(a.list[0].score,152)
 }
 check('wins excluding gr2s and gr4s',d=>!['Gr.2','Gr.4'].includes(d.category))
 check('wins anywhere but daytona',d=>!d.track.startsWith('Daytona'))

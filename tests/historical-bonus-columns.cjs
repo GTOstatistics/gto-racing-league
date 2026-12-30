@@ -3,7 +3,7 @@ global.window={};require('../data.js');
 const seasons=window.GTO_DATA.seasons;
 let j=seasons.flatMap(s=>s.drivers.find(d=>d.name==='Javin Tucker')?.results||[]).filter(r=>r.position>0);
 const sum=a=>a.reduce((n,r)=>n+(r.lapsLed||0),0);
-assert.equal(sum(j.filter(r=>r.position===1)),238);assert.equal(sum(j.filter(r=>r.position>1)),318);assert.equal(sum(j),556);
+assert.equal(sum(j.filter(r=>r.position===1)),237);assert.equal(sum(j.filter(r=>r.position>1)),318);assert.equal(sum(j),555);
 const src=fs.readFileSync('app.js','utf8');
 const start=src.indexOf("  function renderStandings(standings) {\n    if(getSeason().eventType");
 const end=src.indexOf("  // Centralized roster data",start);assert(start>=0&&end>start);
@@ -25,4 +25,4 @@ for(const scope of ['stone','weekly','touring','strictly-stock','golden']){
  const scoped=seasons.filter(s=>s.era===scope||s.series===scope);
  test({id:'scope-'+scope,aggregate:true,noBonus:true},scoped,scope==='golden',scope==='golden');
 }
-console.log('Javin laps led total 556 (238 in wins, 318 without winning); bonus and invert header/cell parity verified in every scope.');
+console.log('Javin laps led total 555 (237 in wins, 318 without winning); bonus and invert header/cell parity verified in every scope.');

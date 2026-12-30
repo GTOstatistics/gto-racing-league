@@ -9,3 +9,7 @@ for(const [id,r,name,q] of [[1,9,'Matt Puleo',14],[4,9,'Peter Braxton',12],[4,11
 for (const [name,starts] of [['CJ Howell',11],['Alex Reji',3]]) assert.equal(seasons.reduce((sum,s)=>sum+s.drivers.filter(d=>d.name===name).reduce((n,d)=>n+d.results.filter(r=>r.position>0).length,0),0),starts);
 for(const s of seasons) { assert.equal(new Set(s.drivers.map(d=>d.name)).size,s.drivers.length); for(let i=0;i<s.races.length;i++){const rs=s.drivers.map(d=>d.results[i]);const ps=rs.map(r=>r?.position).filter(p=>p>0).sort((a,b)=>a-b);if(ps.length) assert.deepEqual(ps,Array.from({length:ps.length},(_,j)=>j+1),s.id+':'+(i+1));const qs=rs.map(r=>r?.qualifyingPosition).filter(q=>q>0);assert.equal(new Set(qs).size,qs.length,s.id+':'+(i+1));}}
 console.log('All 12 missing finishes, confirmed qualifying corrections, aliases and contiguous results verified.');
+
+assert.equal(get(1,10,'Javin Tucker').lapsLed,12);
+assert.equal(get(1,10,'Colin Mckevitt').lapsLed,12);
+assert.equal(seasons.find(s=>s.id==='1').drivers.reduce((n,d)=>n+(d.results[9]?.lapsLed||0),0),50);
