@@ -4063,17 +4063,31 @@
     let lastResult = rounds.find(round => round.season === season && round.roundIndex === initialIndex);
     const replayStorageKey = 'gto.lastRandomReplay';
     const replayKey = ({ season, roundIndex }) => season.id + ':' + roundIndex;
-    let lastReplayKey;
-    try { lastReplayKey = localStorage.getItem(replayStorageKey); } catch {}
+    // The random controls explore the entire completed archive, independently
+    // of the current standings/results archive period (Season 5 by default).
+    const openedReplayStorageKey = 'gto.lastOpenedRandomReplay';
+    let lastReplayKey, lastOpenedReplayKey;
+    try {
+      lastReplayKey = localStorage.getItem(replayStorageKey);
+      lastOpenedReplayKey = localStorage.getItem(openedReplayStorageKey);
+    } catch {}
     function refreshReplayLink() {
-      const eligible=replayRounds.filter(r=>seasonMatchesScope(r.season,state.archiveScope));const chosen = randomRaceCandidate(eligible, eligible.find(round => replayKey(round) === lastReplayKey));
+      const alternatives = replayRounds.filter(round => replayKey(round) !== lastOpenedReplayKey);
+      const pool = alternatives.length ? alternatives : replayRounds;
+      const chosen = randomRaceCandidate(pool, pool.find(round => replayKey(round) === lastReplayKey));
       if (!chosen) return;
       lastReplayKey = replayKey(chosen);
       replayButton.href = 'https://www.youtube.com/watch?v=' + encodeURIComponent(replayIds(chosen)[0]);
       try { localStorage.setItem(replayStorageKey, lastReplayKey); } catch {}
     }
     refreshReplayLink();
-    document.getElementById('archive-scope')?.addEventListener('change',()=>queueMicrotask(refreshReplayLink));
+    // Keep a genuine direct YouTube link for iOS app handoff. If a second
+    // tap occurs without leaving the page, choose a different race first.
+    replayButton.addEventListener('click', () => {
+      if (lastReplayKey === lastOpenedReplayKey) refreshReplayLink();
+      lastOpenedReplayKey = lastReplayKey;
+      try { localStorage.setItem(openedReplayStorageKey, lastOpenedReplayKey); } catch {}
+    });
     let lastResume = -Infinity;
     function refreshOnResume() {
       if (Date.now() - lastResume < 250) return;
@@ -4088,7 +4102,7 @@
     });
     resultsButton.disabled = !rounds.length;
     resultsButton.addEventListener('click', () => {
-      const chosen = randomRaceCandidate(rounds.filter(r=>seasonMatchesScope(r.season,state.archiveScope)), lastResult);
+      const chosen = randomRaceCandidate(rounds, lastResult);
       if (!chosen) return;
       lastResult = chosen;
       window.GTO_LEAGUE.openArchiveSection('results', { season: chosen.season.id, roundIndex: chosen.roundIndex });
