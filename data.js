@@ -140,14 +140,11 @@ window.GTO_DATA.seasons.forEach((season,index)=>{season.archiveIndex=index;if(se
 
 })();
 
-// Golden Era fastest-lap awards began at Season 1 Round 4 (High Speed Ring).
-// The first three rounds had no official fastest-lap tracking or bonus.
+// Golden Era fastest-lap championship bonus points began at Season 1
+// Round 4 (High Speed Ring). Earlier recorded fastest laps remain stats.
 (() => {
   const season = window.GTO_DATA.seasons.find(s => s.id === '1');
   for (let index = 0; index < 3; index++) {
-    season.races[index].fastestLapKnown = false;
-    for (const driver of season.drivers) {
-      if (driver.results[index]) driver.results[index].fastestLap = null;
-    }
+    season.races[index].fastestLapBonusEligible = false;
   }
 })();
