@@ -21,7 +21,10 @@
  const easternDay=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
  const newGuessRules=()=>((state?.day)||easternDay())>='2026-12-30';
  function updateRulesAnnouncement(){const banner=document.getElementById('daily-rules-update');if(banner)banner.hidden=easternDay()<'2026-12-30';}
- function updateGuessRulesGuide(){const guide=document.querySelector('#daily-guide-play');if(!guide)return;for(const li of guide.querySelectorAll('li')){if(li.textContent.includes('Incorrect guesses reveal either')){li.innerHTML='Incorrect guesses reveal either whether the race occurred earlier or later, or how close you are:<br>'+ (newGuessRules()?'🟠 Warm: within 10 races<br>❄️ Cold: over 10 races away':'🔥 Hot: 1–3 races away<br>🟠 Warm: 4–10 races away<br>❄️ Cold: 11+ races away');break;}}}
+ function updateGuessRulesGuide(){
+  const li=document.getElementById('daily-feedback-guide')||Array.from(document.querySelectorAll('#daily-guide-play li')).find(x=>/Incorrect guesses reveal either|Every incorrect guess reveals both/.test(x.textContent));if(!li)return;
+  li.innerHTML=newGuessRules()?'Every incorrect guess reveals both whether the race occurred earlier or later and how close you are:<br>🟠 Warm: within 10 races<br>❄️ Cold: over 10 races away':'Incorrect guesses reveal either whether the race occurred earlier or later, or how close you are:<br>🔥 Hot: 1–3 races away<br>🟠 Warm: 4–10 races away<br>❄️ Cold: 11+ races away';
+ }
  updateGuessRulesGuide();updateRulesAnnouncement();
  function render(){if(!active)return;updateGuessRulesGuide();updateRulesAnnouncement();window.GTO_PUSH?.setActive(!!profile);logout.hidden=!profile;if(!profile){host.innerHTML=authMarkup();return;}
  if(pin){host.innerHTML=`<div class="daily-modal"><h3>Welcome, ${esc(profile.name)}!</h3><p>This is your unique login PIN. Save it somewhere safe to use another device.</p><div class="daily-pin">${esc(pin)}</div><div class="daily-actions"><button data-action="copy-pin">Copy PIN</button><button data-action="start" class="daily-primary">Start playing</button></div><p class="daily-message" role="status"></p></div>`;return;}

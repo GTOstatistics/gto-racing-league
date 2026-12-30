@@ -1,0 +1,14 @@
+const assert=require('node:assert/strict'),fs=require('fs');
+const source=fs.readFileSync('daily-games.js','utf8'),html=fs.readFileSync('index.html','utf8');
+const fragment=source.slice(source.indexOf(' function feedbackMarkup'),source.indexOf('\n updateGuessRulesGuide();'));
+const result=Function(fragment+'\nreturn {feedbackMarkup,updateRulesAnnouncement,updateGuessRulesGuide};');
+const li={innerHTML:''},banner={hidden:true};
+global.document={getElementById:id=>id==='daily-feedback-guide'?li:banner};global.state=null;global.esc=String;
+const NativeDate=Date;let now='2026-12-30T04:59:59Z';
+global.Date=class extends NativeDate{constructor(...x){super(...(x.length?x:[now]));}};
+const api=result();api.updateGuessRulesGuide();api.updateRulesAnnouncement();assert(banner.hidden);assert.match(li.innerHTML,/either.*Hot/);
+now='2026-12-30T05:00:01Z';api.updateGuessRulesGuide();api.updateRulesAnnouncement();assert(!banner.hidden);assert.match(li.innerHTML,/both.*Warm/);assert(!/Hot/.test(li.innerHTML));
+assert.match(html,/Every incorrect guess shows both earlier\/later direction and temperature/);
+const markup=api.feedbackMarkup({feedback:{direction:'earlier',temperature:'warm',comparison:'closer'}});
+assert.match(markup,/Mystery race is earlier/);assert.match(markup,/Warm · within 10 races/);assert.match(markup,/Closer than last guess/);
+console.log('Eastern midnight guide, update banner and simultaneous feedback rendering verified.');
