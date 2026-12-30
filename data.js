@@ -23,7 +23,7 @@ window.GTO_DATA.seasons.push({
   ],
   races: [
     { name: "Daytona 50.0 (Drafting)", label: 'Race 1 (50 Laps)', invertedField: false },
-    { name: "Barcelona Rallycross (Dirt)", label: 'Race 2' },
+    { name: "Colorado Springs (Dirt)", label: 'Race 2' },
     { name: "Barcelona – GTO Layout (Super Formula)", historyTrack: "Barcelona", label: 'Race 3' },
     { name: "Mount Panorama (Gr.3)", label: 'Race 4' },
     { name: "Autumn Ring – Smaller Layout TBD (Roadsinks)", label: 'Race 5' },

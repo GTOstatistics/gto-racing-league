@@ -12,7 +12,7 @@ require(integrated?'../data.js':'../gto-random-preview/.sites-checko../data.js')
 const seasons=window.GTO_DATA.seasons.filter(s=>!s.historical),archive=s=>s.races.map((race,index)=>({race,index})),schedule=archive;
 const label=n=>n==='GT4'?'Dmitri Franco':n;
 const report=build(seasons,archive,schedule,label);
-assert.equal(report.next.seasonId,'5');assert.equal(report.next.round,2);assert.match(report.next.race,/Barcelona Rallycross/);
+assert.equal(report.next.seasonId,'5');assert.equal(report.next.round,2);assert.match(report.next.race,/Colorado Springs/);
 assert(report.items.length>=5&&report.items.length<=6);
 assert(report.items.some(i=>i.name==='Javin Tucker'&&i.metric==='streak'&&i.current===5&&i.target===6&&i.type==='Record extension'));
 assert(report.items.some(i=>i.type==='Record chase'&&i.name==='David Pinkston'&&i.metric==='fastest'&&i.current===11&&i.target===13));
