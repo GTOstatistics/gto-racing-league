@@ -472,3 +472,19 @@ a:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid #ffc
 /* Visible season power rankings footnote; kept outside the scrollable table. */
 .power-benchmark-legend{margin:12px 0 0;font-size:0.875rem;line-height:1.5;color:inherit}
 .power-benchmark-legend strong{font-size:1rem;margin-right:0.25rem}
+
+/* Keep position and driver visible when scrolling standings horizontally. */
+#standings .standings-table { border-collapse: separate; border-spacing: 0; }
+#standings .standings-table > :is(thead,tbody) > tr > :is(th,td):not([colspan]):nth-child(-n+2) {
+  position: sticky; background: var(--card); z-index: 2;
+  white-space: nowrap;
+}
+#standings .standings-table > :is(thead,tbody) > tr > :is(th,td):not([colspan]):first-child {
+  left: 0; width: 3.5rem; min-width: 3.5rem; box-sizing: border-box;
+}
+#standings .standings-table > :is(thead,tbody) > tr > :is(th,td):not([colspan]):nth-child(2) {
+  left: var(--standings-pos-width, 3.5rem);
+  box-shadow: 1px 0 0 var(--line), 5px 0 8px -6px var(--ink);
+}
+#standings .standings-table > thead > tr > th:nth-child(-n+2) { z-index: 3; }
+#standings .standings-table > tbody > tr:hover > td:not([colspan]):nth-child(-n+2) { background: var(--surface-soft); }

@@ -9,7 +9,7 @@
     {id:'strictly-stock',label:'Strictly Stock',test:s=>s.series==='strictly-stock'},
     {id:'time-trials',label:'Time Trials',test:s=>s.series==='time-trials'}
   ];
-  state.archiveScope='all';
+  state.archiveScope=seasons[state.seasonIndex].id;
   const scopeLabel=id=>archiveGroups.find(g=>g.id===id)?.label||seasons.find(s=>s.id===id)?.name||'All seasons';
   function seasonMatchesScope(season,scope='all') {
     if(scope===null||scope===undefined||scope==='all'||scope==='overall')return true;
@@ -32,7 +32,7 @@
       drivers:names.map(name=>({name,results:rounds.map(({season,index})=>{const r=season.drivers.find(d=>d.name===name)?.results[index];return r?{...r,points:raceFinishPoints({...r,roundIndex:index},season),sourceBonus:getChampionshipBonus({...r,roundIndex:index},season)}:{position:null,qualifyingPosition:null,points:0,lapsLed:null,pole:false,fastestLap:null};})}))};
     aggregateCache.set(scope,agg);return agg;
   }
-  function scopeIsAggregate(){return state.archiveScope!=='all'&&!seasons.some(s=>s.id===state.archiveScope);}
+  function scopeIsAggregate(){return !seasons.some(s=>s.id===state.archiveScope);}
   // A schedule alone does not mean Season 5 has started.
   function getDefaultSeasonIndex() {
     const season5 = seasons.findIndex((season) => season.id === '5');
@@ -1062,7 +1062,7 @@
       if(!cols.some(([,key])=>key===state.sortKey)){state.sortKey='championshipPosition';state.sortDirection='asc';}
       elements.standingsHeaders.innerHTML='<tr>'+cols.map(([label,key])=>enhStandingsHeader(label,key)).join('')+'</tr>';
       const sorted=sortStandings(standings);
-      elements.standings.innerHTML=sorted.map(d=>'<tr><td>'+d.championshipPosition+'</td><td>'+driverLink(d.name)+'</td><td>'+d.completed.length+'</td><td>'+d.wins+'</td><td>'+d.podiums+'</td><td>'+average(d.avgFinish)+'</td></tr>').join('');
+      elements.standings.innerHTML=sorted.map((d,index)=>'<tr><td>'+(state.sortKey==='championshipPosition'?d.championshipPosition:index+1)+'</td><td>'+driverLink(d.name)+'</td><td>'+d.completed.length+'</td><td>'+d.wins+'</td><td>'+d.podiums+'</td><td>'+average(d.avgFinish)+'</td></tr>').join('');
       renderSortControls();
       const season=getSeason();
       wireLeaderboardStats(elements.standings.closest('table'),'standings',season.id,sorted,'data-sort-key',(driver,key)=>leaderboardDriverItems(driver.results.map((entry,index)=>({...entry,season,race:season.races[index],roundIndex:index})),key,'standings'),(_,key)=>key==='championshipPosition'||key==='name');
@@ -1080,7 +1080,7 @@
       enhStandingsHeader('Starts', 'completed') + enhStandingsHeader('Laps led %', 'lapsLedPercentage') +
       enhStandingsHeader('Positions gained', 'positionsGained') + enhStandingsHeader('Positions lost', 'positionsLost') + enhStandingsHeader('Net positions', 'netPositions') + '</tr>';
     const sorted = sortStandings(standings); const leaderPoints = standings[0]?.points || 1;
-    elements.standings.innerHTML = sorted.map((driver) => '<tr><td class="standing-rank ' + (driver.championshipPosition <= 3 ? 'top-three' : '') + '">' + String(driver.championshipPosition).padStart(2, '0') + '</td><td class="driver-name">' + driverLink(driver.name) + '</td><td><div class="points-value">' + number.format(driver.points) + ' <span class="points-track" aria-hidden="true"><span class="points-fill" style="width:' + (driver.points / leaderPoints * 100) + '%"></span></span></div></td>' + (showBonusPoints ? '<td>' + number.format(driver.totalBonusPoints) + '</td>' : '') + '<td>' + average(driver.avgFinish) + '</td><td>' + average(driver.avgQualifying) + '</td><td>' + (driver.lapsLed || '<span class="zero">—</span>') + '</td><td>' + (driver.wins || '<span class="zero">—</span>') + '</td><td>' + (driver.podiums || '<span class="zero">—</span>') + '</td><td>' + (driver.poles || '<span class="zero">—</span>') + '</td><td>' + (driver.fastestLaps || '<span class="zero">—</span>') + '</td>' + (showInvertPoints ? '<td>' + (driver.invertPoints || '—') + '</td>' : '') + '<td>' + driver.completed.length + '</td><td class="lap-led-percent">' + (driver.lapsLedPercentage === null ? '—' : driver.lapsLedPercentage.toFixed(1) + '%') + '</td><td class="movement-positive">' + driver.positionsGained + '</td><td class="movement-negative">' + driver.positionsLost + '</td><td class="' + (driver.netPositions > 0 ? 'movement-positive' : driver.netPositions < 0 ? 'movement-negative' : '') + '">' + enhChange(driver.netPositions) + '</td></tr>').join('');
+    elements.standings.innerHTML = sorted.map((driver,index) => { const displayedRank=state.sortKey==='championshipPosition'?driver.championshipPosition:index+1; return '<tr><td class="standing-rank ' + (displayedRank <= 3 ? 'top-three' : '') + '">' + String(displayedRank).padStart(2, '0') + '</td><td class="driver-name">' + driverLink(driver.name) + '</td><td><div class="points-value">' + number.format(driver.points) + ' <span class="points-track" aria-hidden="true"><span class="points-fill" style="width:' + (driver.points / leaderPoints * 100) + '%"></span></span></div></td>' + (showBonusPoints ? '<td>' + number.format(driver.totalBonusPoints) + '</td>' : '') + '<td>' + average(driver.avgFinish) + '</td><td>' + average(driver.avgQualifying) + '</td><td>' + (driver.lapsLed || '<span class="zero">—</span>') + '</td><td>' + (driver.wins || '<span class="zero">—</span>') + '</td><td>' + (driver.podiums || '<span class="zero">—</span>') + '</td><td>' + (driver.poles || '<span class="zero">—</span>') + '</td><td>' + (driver.fastestLaps || '<span class="zero">—</span>') + '</td>' + (showInvertPoints ? '<td>' + (driver.invertPoints || '—') + '</td>' : '') + '<td>' + driver.completed.length + '</td><td class="lap-led-percent">' + (driver.lapsLedPercentage === null ? '—' : driver.lapsLedPercentage.toFixed(1) + '%') + '</td><td class="movement-positive">' + driver.positionsGained + '</td><td class="movement-negative">' + driver.positionsLost + '</td><td class="' + (driver.netPositions > 0 ? 'movement-positive' : driver.netPositions < 0 ? 'movement-negative' : '') + '">' + enhChange(driver.netPositions) + '</td></tr>'; }).join('');
     const season = getSeason();
     wireLeaderboardStats(elements.standings.closest('table'), 'standings', season.id, sorted, 'data-sort-key', (driver,key) => {
       const entries = getArchiveRounds(season).map(({race,index}) => {
@@ -2399,6 +2399,7 @@
   }
   function renderSeason() {
     const season = getSeason(); const standings = calculateStandings(season, { applyChampionshipPointDrops: getStandingsUsePointDrops(season), applyChampionshipBonusPoints: true });
+    document.getElementById('standings-title').textContent=season.aggregate?'Combined standings':season.eventType==='time-trial'?'Time Trial standings':'Championship standings';
     renderTabs(); renderStandingsViewControls(); renderOverview(standings); renderStandings(standings); renderConstructorsStandings(); renderPowerRankings(); renderCarClassStats(); renderSchedule(); renderRoundPicker(); renderRoundResults(); renderComparison(); renderTrackHistory(); renderDidYouKnow();
   }
   function legacyOpenDriverV2(name, scroll) {
@@ -4117,7 +4118,7 @@
     url.hash=id==='top'?'':id;
     if (state.explicitSeason&&!scopeIsAggregate()) url.searchParams.set('season',seasons[state.seasonIndex].id);
     else url.searchParams.delete('season');
-    if(state.archiveScope!=='all')url.searchParams.set('scope',state.archiveScope);else url.searchParams.delete('scope');
+    url.searchParams.set('scope',state.archiveScope);
     if (id==='results') url.searchParams.set('round',String(state.roundIndex+1)); else url.searchParams.delete('round');
     if(id==='records'&&state.recordType==='espn')url.searchParams.set('record','espn');else url.searchParams.delete('record');
     if (id==='track-history' && state.trackDetailExplicit && state.selectedTrack) url.searchParams.set('track',state.selectedTrack); else url.searchParams.delete('track');
@@ -4157,7 +4158,7 @@
     const found=seasons.findIndex(s=>s.id===url.searchParams.get('season'));
     state.seasonIndex=found>=0?found:getDefaultSeasonIndex();
     state.explicitSeason=found>=0;
-    const requestedScope=url.searchParams.get('scope');state.archiveScope=requestedScope&&(archiveGroups.some(g=>g.id===requestedScope)||seasons.some(s=>s.id===requestedScope))?requestedScope:(found>=0?seasons[found].id:'all');
+    const requestedScope=url.searchParams.get('scope');state.archiveScope=requestedScope&&(requestedScope==='all'||archiveGroups.some(g=>g.id===requestedScope)||seasons.some(s=>s.id===requestedScope))?requestedScope:seasons[state.seasonIndex].id;
     if(seasons.some(s=>s.id===state.archiveScope))state.seasonIndex=seasons.findIndex(s=>s.id===state.archiveScope);
     const rounds=getScheduleRounds(getSeason());
     const round=Number(url.searchParams.get('round')||1);
@@ -4192,6 +4193,27 @@
   renderRecordsUpdate();
   renderRecordWatch();
   previewRead();renderRecords();
+  // Freeze the first two standings columns without assuming their width.
+  const standingsTable = elements.standings.closest('table');
+  const updateFrozenStandings = () => {
+    const first = elements.standingsHeaders.querySelector('tr > th:first-child');
+    if(first && first.offsetWidth) standingsTable.style.setProperty('--standings-pos-width',first.offsetWidth+'px');
+  };
+  let observedRankHeader;
+  const frozenResize = typeof ResizeObserver === 'function' ? new ResizeObserver(updateFrozenStandings) : null;
+  const watchFrozenStandings = () => {
+    const first = elements.standingsHeaders.querySelector('tr > th:first-child');
+    if(first !== observedRankHeader){
+      if(observedRankHeader) frozenResize?.unobserve(observedRankHeader);
+      observedRankHeader=first; if(first) frozenResize?.observe(first);
+    }
+    updateFrozenStandings();
+  };
+  new MutationObserver(watchFrozenStandings).observe(elements.standingsHeaders,{childList:true,subtree:true});
+  frozenResize?.observe(standingsTable);
+  window.addEventListener('resize',updateFrozenStandings);
+  watchFrozenStandings();
+
   window.addEventListener('popstate',previewRead);
   window.addEventListener('hashchange',()=>{const id=location.hash.slice(1)||'top';if(previewPanels.has(id)&&id!==previewCurrent)previewRead();});
   document.getElementById('archive-scope')?.addEventListener('change',event=>{

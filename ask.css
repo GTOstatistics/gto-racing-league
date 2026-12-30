@@ -30,3 +30,7 @@ form{margin:.8em 0}.box{flex:1;min-width:0;background:var(--surface-soft);border
 
 /* Unique winners and poles: keep range and sequence readable on phones. */
 .distinct-line,.distinct-line.titles{grid-template-columns:3em minmax(0,1fr) 18%}.distinct-names{display:block;text-transform:none;letter-spacing:0;line-height:1.5;margin-top:.25em;font-weight:500;overflow-wrap:anywhere}.distinct-line strong{min-width:0;overflow-wrap:anywhere}@media(max-width:660px){.distinct-line,.distinct-line.titles{grid-template-columns:2.1em minmax(0,1fr) 17%;gap:.3em;padding-inline:.35em}}
+
+.milestone-line{grid-template-columns:2.6rem minmax(0,1.3fr) minmax(3.8rem,.65fr) minmax(4.5rem,1fr)}
+.milestone-line span:last-child{white-space:normal;overflow-wrap:anywhere}
+.milestone-line.titles{align-items:end}

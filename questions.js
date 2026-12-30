@@ -303,8 +303,85 @@ function distinctAwardQuery(raw){
  const direct=/^(?:(?:different|unique|distinct) (?:poles?|pole sitters?|winners?|qualifying winners?))\b/.test(t)
  return (streak||direct)&&(pole||win)?(pole?'pole':'wins'):null
 }
+// Milestones are cumulative and chronological: count every eligible start up to
+// the first result that reaches the requested threshold, not just scoring races.
+function milestoneQuery(raw) {
+ const phrase=clean(raw.replace(/(\d),(?=\d)/g,'$1'));
+ const slowest=/\b(?:longest|slowest|latest|last|most slowly) (?:\w+ ){0,3}(?:to|at|in)\b|\b(?:most|greatest number of|highest number of|largest number of|maximum number of|longest number of) (?:\w+ ){0,2}(?:starts?|races?|rounds?|events?|appearances) (?:needed |taken |did it take )?(?:to|before|until)\b|\b(?:took|needed|required|spent) (?:the )?(?:most|longest|greatest number of) (?:\w+ ){0,2}(?:starts?|races?|rounds?|events?|appearances)\b|\b(?:reached|hit|earned|achieved|got|secured|obtained|recorded) .{1,70} (?:slowest|last|took the longest)\b/;
+ const longest=slowest.test(phrase);
+ const speed=/\b(?:quickest|fastest|speediest|earliest|first|most rapid) (?:\w+ ){0,3}(?:to|at|in)\b|\b(?:least|fewest|minimum|lowest number of|smallest number of|shortest number of|shortest time in) (?:\w+ ){0,2}(?:starts?|races?|rounds?|events?|appearances)\b|\b(?:how quickly|how fast|how many (?:starts?|races?|rounds?|events?) (?:did|does|to|would|were)|in the (?:least|fewest) (?:starts?|races?)|(?:reached|hit|earned|achieved|got|made it to|recorded|secured|obtained|collected|notched) .{1,70} (?:fastest|quickest|first))\b/;
+ if(!longest&&!speed.test(phrase)&&!/\b(?:fastest|quickest|speediest) (?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|twenty|fifty|hundred)\b/.test(phrase))return null;
+ const consecutive=/\b(?:consecutive|straight|in a row|back to back)\b/.test(phrase);
+ const small={zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90};
+ const numberWords=Object.keys(small).concat(['hundred','thousand','and']);
+ const numberTokens=new RegExp('\\b(?:'+Object.keys(small).concat(['hundred','thousand']).join('|')+')(?: (?:'+numberWords.join('|')+'))*\\b','g');
+ const numeric=phrase.replace(/\b(\d+)(?:st|nd|rd|th)\b/g,'$1').replace(/\b(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth|eighteenth|nineteenth|twentieth|thirtieth|fortieth|fiftieth|hundredth|thousandth)\b/g,w=>String(({first:1,second:2,third:3,fourth:4,fifth:5,sixth:6,seventh:7,eighth:8,ninth:9,tenth:10,eleventh:11,twelfth:12,thirteenth:13,fourteenth:14,fifteenth:15,sixteenth:16,seventeenth:17,eighteenth:18,nineteenth:19,twentieth:20,thirtieth:30,fortieth:40,fiftieth:50,hundredth:100,thousandth:1000})[w])).replace(numberTokens,chunk=>{
+   let total=0,current=0;for(const word of chunk.split(' ')){if(word==='and')continue;if(word==='hundred')current=(current||1)*100;else if(word==='thousand'){total+=(current||1)*1000;current=0;}else current+=small[word]||0;}return String(total+current);
+ });
+ const qualifiers='(?:(?:career|all time|lifetime|total|recorded|consecutive|straight|official|series) )*';
+ const patterns=[
+   ['mll','most laps led awards','(?:most laps led|most laps leading|led the most laps|most laps) (?:awards?|bonuses?|times|races)'],
+   ['bonus','bonus points','(?:bonus|extra) (?:points?|pts)'],
+   ['led','laps led','(?:laps? (?:led|leading|in the lead|out front)|lead laps?)'],
+   ['fl','fastest laps','(?:fastest laps?|quickest laps?|fast laps?|fls?|lap records?|fastest lap awards?)'],
+   ['pole','poles','(?:pole(?: positions?)?|qualifying wins?|qualifying victories|qualifying poles?|p1 (?:starts?|qualifying positions?)|1 place starts?)'],
+   ['pods','podiums','(?:podiums?|podium finishes?|podium results?|top 3(?:s| finishes?| results?)?|rostrums?|finishes on the podium|top three finishes)'],
+   ['wins','wins','(?:race wins?|race victories|wins?|victories|victory|dubs?|ws|checkered flags?|p1 finishes|1 place finishes)'],
+   ['pts','points','(?:points?|pts)'],
+   ['racesLed','races led','(?:races? led|events? led|races? (?:with a lap led|leading a lap))'],
+   ['starts','starts','(?:race starts?|starts?|appearances?|race appearances?|races? (?:started|entered|completed|run|raced)|events? (?:entered|started|completed)|races?|events?|rounds?)'],
+   ['laps','scheduled laps in starts','(?:laps? (?:raced|completed|run|driven)|total laps?)'],
+   ['gain','places gained','(?:positions?|places?|spots?) (?:gained|made up)|overtakes?'],
+   ['invert','inversions','(?:inversions?|field inverts?|inverted fields?)'],
+   ['tracks','different tracks','(?:different|unique|distinct) (?:tracks?|circuits?)'],
+   ['cars','different car classes','(?:different|unique|distinct) (?:car classes|cars|classes)']
+ ];
+ const pos=numeric.match(new RegExp('\\b(\\d+) '+qualifiers+'(top|p) ?(\\d{1,2})(?:s| (?:place )?(finishes?|results?|starts?|qualifying positions?))?\\b'));
+ if(pos&&+pos[1]>0&&+pos[3]>0){
+   const [,n,kind,p,suffix]=pos,qualifying=/start|qualifying/.test(suffix||''),field=qualifying?'q':'f',top=kind==='top';
+   return {key:'position',longest,streak:consecutive,label:(consecutive?'consecutive ':'')+(top?'top '+p:'P'+p)+(qualifying?' qualifying starts':' finishes'),target:+n,read:r=>+(r[field]!=null&&(top?r[field]<=+p:r[field]===+p))};
+ }
+ const verbs=[
+   ['wins','wins',/\b(?:win|winning|won|take|claim) (\d+) (?:races?|events?|wins?|victories)\b/],
+   ['led','laps led',/\b(?:lead|leading|led) (\d+) laps?\b/],
+   ['starts','starts',/\b(?:start|enter|complete|run|race|compete in|participate in) (\d+) (?:races?|rounds?|events?)\b/],
+   ['pole','poles',/\b(?:qualify|qualified|start) (?:on|from) pole (\d+) times?\b/],
+   ['pods','podiums',/\b(?:podium|finish on the podium) (\d+) times?\b/]
+ ];
+ for(const [key,label,re] of verbs){const m=numeric.match(re);if(m&&+m[1]>0)return {key,longest,label:(consecutive?'consecutive ':'')+label,target:+m[1],read:metrics[key][1],streak:consecutive};}
+ // Match the target and metric together; never interpret a season or track
+ // number as the milestone. Metric-first forms such as "win 10 races" work too.
+ for(const [key,label,pattern] of patterns){
+   const match=numeric.match(new RegExp('\\b(\\d+) '+qualifiers+'(?:'+pattern+')\\b'));
+   if(match&&+match[1]>0)return {key,longest,label:(consecutive?'consecutive ':'')+label,target:+match[1],read:metrics[key][1],distinct:key==='tracks'||key==='cars',streak:consecutive};
+ }
+
+ return null;
+}
+function rankMilestones(rows,spec){
+ const byDriver=new Map();
+ for(const row of rows){if(!Number.isInteger(row.f)||row.f<1)continue;if(!byDriver.has(row.driver))byDriver.set(row.driver,[]);byDriver.get(row.driver).push(row);}
+ const list=[];
+ for(const [name,starts] of byDriver){
+   starts.sort((a,b)=>a.order-b.order);
+   const seen=new Set(),trace=[];let total=0;
+   for(const r of starts){
+     const value=spec.read(r);
+     if(spec.distinct){if(value!=null&&value!=='')seen.add(value);total=seen.size;}
+     else if(spec.streak)total=+value>0?total+1:0;
+     else total+=Number.isFinite(+value)?+value:0;
+     trace.push({...r,milestoneTotal:total});
+     if(total>=spec.target){list.push({name,score:trace.length,achieved:total,rows:trace,reached:r});break;}
+   }
+ }
+ list.sort((a,b)=>(spec.longest?b.score-a.score:a.score-b.score)||String(a.name).localeCompare(String(b.name)));
+ list.forEach((r,i)=>r.rank=i&&r.score===list[i-1].score?list[i-1].rank:i+1);
+ return list;
+}
+
 function ask(data,raw,override={}){
  if(flagged(raw))return {message:'Did Blam put you up to this?'}
+ const milestone=milestoneQuery(raw);
  const notes=[],filters=[]
  const add=(title,fn,subject=false)=>filters.push({title,fn,subject})
  const latest=Math.max(...data.map(d=>d.year))
@@ -356,6 +433,10 @@ function ask(data,raw,override={}){
  if(!hits.size)continue
  const title=[...hits].map(v=>v==='Porshe'?'Porsche':v).join(' / ')
  add(title,d=>hits.has(d[k]),true)
+ }
+ if(milestone){
+   const list=rankMilestones(data.filter(d=>filters.every(f=>f.fn(d))),milestone);
+   return {milestone:true,key:milestone.key,group:'driver',title:(milestone.longest?'Longest to ':'Quickest to ')+milestone.target.toLocaleString('en-US')+' '+milestone.label,target:milestone.target,label:milestone.label,list,filters:filters.map(f=>f.title),notes,asc:!milestone.longest};
  }
  // League-level streaks count consecutive distinct recipients, not repeated
  // awards for one driver. Respect the normal season/track/car race scope.
@@ -556,9 +637,11 @@ function randomLeaderboard(data,previous=[],rng=Math.random){
    return answer.list.filter(r=>r.rows.length>=(key==='spread'?2:1)&&Number.isFinite(r.score)&&(!nonzeroKeys.has(key)||r.score>0)).length>=5
  }
  function make(){
-   const family=Math.floor(rng()*12)
+   const family=Math.floor(rng()*13)
    let query,key,group='driver'
-   if(family===0){
+   if(family===12){
+     const m=pick([['wins','5 wins'],['pods','10 podiums'],['pole','3 poles'],['fl','3 fastest laps'],['led','50 laps led'],['pts','500 points'],['starts','20 starts']]);key=m[0];query=pick(['Quickest to ','Longest to '])+m[1]+(rng()<.3?pick(scopes):'')
+   }else if(family===0){
      query=pick(['Longest streak of different winners','Longest streak of different poles'])+(rng()<.35?pick(scopes):'')
    }else if(family===1){
      query='Most times finishing beside each other'+(rng()<.6?pick(scopes):'')
@@ -594,7 +677,7 @@ window.mountGtoQuestions=load=>{
  const ui=host.attachShadow({mode:'open'})
  const examples=['Most laps led starting in P6','Wins in one-offs','Most laps led starting top 3 in gr4s','Best average finish at Daytona','Most times finishing beside each other','Longest streak of different winners','Longest streak of different poles','Random Leaderboard/Stat']
  const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
- ui.innerHTML=`<link rel="stylesheet" href="ask.css?v=random-stat-1"><section><header><h2>Ask GTO</h2><small>Race archive</small></header>
+ ui.innerHTML=`<link rel="stylesheet" href="ask.css?v=milestones-20261229"><section><header><h2>Ask GTO</h2><small>Race archive</small></header>
  <form><div class="box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="M15 15L22 22"/></svg><input type="search" autocomplete="off" aria-label="Ask about GTO results" placeholder="Most laps led starting in P6" maxlength="1000" enterkeyhint="search"></div><button class="go">Rank it →</button></form>
  <div class="samples">${examples.map(x=>'<button>'+x+'</button>').join('')}</div><div id="out" aria-live="polite"></div></section>`
  const el=x=>ui.querySelector(x),out=el('#out'),input=el('input')
@@ -611,6 +694,21 @@ window.mountGtoQuestions=load=>{
    message.textContent=answer.message
    out.replaceChildren(message)
    return
+ }
+ if(answer.milestone){
+   const {title,list,label,target,filters,notes,asc}=answer;
+   const shown=expanded?list:list.slice(0,6),fmt=n=>Number(n).toLocaleString('en-US',{maximumFractionDigits:2});
+   out.innerHTML=`<div class="result"><header><h3>${esc(title)} ${asc?'↑':'↓'}</h3><button id="clear">Clear ×</button></header>
+   <p class="scope">${filters.length?filters.map(esc).join(' &nbsp;·&nbsp; '):'All seasons'}</p>
+   ${notes.map(n=>'<p class="note">'+esc(n)+'</p>').join('')}
+   <p class="summary">${asc?'Fewest':'Most'} recorded starts needed to reach the milestone within the selected period. Only drivers who have reached it are ranked. Ties share a rank. Expand a driver to see the running total.</p>
+   <div class="line titles milestone-line"><span>Rank</span><span>Driver</span><span>Starts to reach</span><span>Reached at</span></div>
+   ${shown.map(r=>`<details><summary class="line milestone-line"><b>${r.rank}</b><strong>${esc(r.name)}</strong><b>${r.score}</b><span>${esc(r.reached.season||('Season '+r.reached.year))} R${r.reached.round}</span></summary><div class="breakdown">${r.rows.map((d,i)=>`<a href="?season=${encodeURIComponent(d.seasonId||d.year)}&round=${d.round}#results"><strong>Start ${i+1} · ${esc(d.race)} ↗</strong><span>${fmt(d.milestoneTotal)} ${esc(label)}${i===r.rows.length-1?' · Milestone reached':''}</span></a>`).join('')}</div></details>`).join('')}
+   ${!list.length?'<p class="note">No driver has reached this recorded milestone in the selected period.</p>':''}
+   ${list.length>6?'<button id="more">'+(expanded?'Show top 6':'Show all '+list.length)+' ↕</button>':''}</div>`;
+   el('#clear').onclick=()=>{out.replaceChildren();input.value='';input.focus()};
+   if(el('#more'))el('#more').onclick=()=>{expanded=!expanded;render()};
+   return;
  }
  if(answer.distinctRuns){
    const {title,runs,award,filters,notes}=answer
